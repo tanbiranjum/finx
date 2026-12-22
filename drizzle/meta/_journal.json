@@ -57,6 +57,13 @@
       "when": 1797922283664,
       "tag": "0007_broken_scarecrow",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797923114970,
+      "tag": "0008_motionless_chronomancer",
+      "breakpoints": true
     }
   ]
 }

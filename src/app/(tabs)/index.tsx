@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-import { desc, eq, gte } from 'drizzle-orm'
+import { desc, gte } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Link, useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
@@ -14,6 +14,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { BalanceCheck, SafeCard } from '@/components/home-cards'
 import { Money } from '@/components/money'
 import { QuickAdd } from '@/components/quick-add'
 import { ThemedText } from '@/components/themed-text'
@@ -68,7 +69,7 @@ export default function Dashboard() {
       .orderBy(desc(transactions.date)),
   )
   const monthTxns = useMemo(() => latest.filter((x) => x.date >= monthStart()), [latest])
-  const { data: rules } = useLiveQuery(db.select().from(recurring).where(eq(recurring.active, 1)))
+  const { data: rules } = useLiveQuery(db.select().from(recurring))
   const { data: recent, updatedAt } = useLiveQuery(
     db.select().from(transactions).orderBy(desc(transactions.date)).limit(6),
   )
@@ -250,7 +251,11 @@ export default function Dashboard() {
             </View>
           </View>
 
-          {walletRows.length ? <QuickAdd entries={latest} rules={rules} /> : null}
+          <SafeCard entries={latest} rules={rules} />
+          {walletRows.map((w) => (
+            <BalanceCheck key={w.id} wallet={w} />
+          ))}
+          {walletRows.length ? <QuickAdd entries={latest} rules={rules.filter((r) => r.active)} /> : null}
           <ToolTiles />
 
           <View style={styles.sectionHead}>

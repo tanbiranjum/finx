@@ -34,6 +34,7 @@ export default function TransferForm() {
   const [fromId, setFromId] = useState<number | null>(params.fromWalletId ? Number(params.fromWalletId) : null)
   const [toId, setToId] = useState<number | null>(null)
   const [amount, setAmount] = useState('')
+  const [fee, setFee] = useState('')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -46,7 +47,13 @@ export default function TransferForm() {
     if (!canSave || from === null || toId === null) return
     setSaving(true)
     try {
-      await createTransfer({ fromWalletId: from, toWalletId: toId, amount: minor, note: note.trim() || undefined })
+      await createTransfer({
+        fromWalletId: from,
+        toWalletId: toId,
+        amount: minor,
+        fee: { amount: parseMoney(fee), note: t.transfer.feeNote },
+        note: note.trim() || undefined,
+      })
       router.back()
     } catch {
       setSaving(false)
@@ -124,6 +131,18 @@ export default function TransferForm() {
             {t.transfer.same}
           </ThemedText>
         ) : null}
+
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.transfer.fee}
+        </ThemedText>
+        <TextInput
+          value={fee}
+          onChangeText={setFee}
+          placeholder={f.digits('0.00')}
+          keyboardType="decimal-pad"
+          accessibilityLabel={t.transfer.fee}
+          style={[styles.input, { backgroundColor: theme.backgroundElement }]}
+        />
 
         <ThemedText type="small" themeColor="textSecondary">
           {t.common.noteOptional}

@@ -2,7 +2,7 @@ import { and, eq, gte } from 'drizzle-orm'
 
 import { db } from '@/db/client'
 import { ensureMigrated } from '@/db/migrate'
-import { addTransaction, findWalletBySmsSender, getSetting, learnedCategory } from '@/db/repo'
+import { addSmsTransaction, findWalletBySmsSender, getSetting, learnedCategory } from '@/db/repo'
 import { transactions } from '@/db/schema'
 import { runAutoBackup } from '@/lib/backup'
 import { bankForSender } from '@/lib/banks'
@@ -42,7 +42,7 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
   if (dupe) return
 
   const { shop } = parsed
-  const txId = await addTransaction({
+  const txId = await addSmsTransaction({
     walletId: wallet.id,
     type: parsed.type,
     amount: parsed.amount,
@@ -50,6 +50,8 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
     note: parsed.note,
     smsBody: body,
     shop,
+    fee: parsed.fee,
+    balance: parsed.balance,
   })
 
   const { lang, currency } = loadPreferences()

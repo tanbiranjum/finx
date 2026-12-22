@@ -24,6 +24,7 @@ export function PeriodPicker({ visible, gran, anchor, now, onClose, onSelect }: 
     week: t.period.thisWeek,
     month: t.period.thisMonth,
     year: t.period.thisYear,
+    fiscal: t.period.fiscalYear,
     all: t.period.allTime,
   }
   const [pickYear, setPickYear] = useState(anchor.getFullYear())

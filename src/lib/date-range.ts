@@ -1,9 +1,9 @@
 import { type Lang, strings } from '@/i18n'
 import { localDigits } from '@/lib/format'
 
-export type Gran = 'week' | 'month' | 'year' | 'all'
+export type Gran = 'week' | 'month' | 'year' | 'fiscal' | 'all'
 
-export const GRANS: Gran[] = ['week', 'month', 'year', 'all']
+export const GRANS: Gran[] = ['week', 'month', 'year', 'fiscal', 'all']
 
 const MS_DAY = 86400000
 
@@ -35,6 +35,22 @@ export function groupByDay<T extends { date: number }>(rows: T[]): [number, T[]]
   return [...map.entries()].sort((a, b) => b[0] - a[0])
 }
 
+/**
+ * First days of the government's fiscal years after the change the cabinet approved
+ * on 17 August 2026. Until then each starts on 1 July. 2027-28 has only nine months.
+ * Change only this if the dates move.
+ */
+const APRIL_YEARS_FROM = new Date(2028, 3, 1)
+
+/** Inclusive start, exclusive end of the fiscal year containing `day`. */
+export function fiscalYear(day: Date): { start: Date; end: Date } {
+  const month = day >= APRIL_YEARS_FROM ? 3 : 6
+  const year = day.getMonth() >= month ? day.getFullYear() : day.getFullYear() - 1
+  const start = new Date(year, month, 1)
+  const end = new Date(year + 1, month, 1)
+  return { start, end: start < APRIL_YEARS_FROM && end > APRIL_YEARS_FROM ? APRIL_YEARS_FROM : end }
+}
+
 /** Inclusive start, exclusive end (epoch ms) for the period containing `anchor`. */
 export function bounds(gran: Gran, anchor: Date): { start: number; end: number } {
   const y = anchor.getFullYear()
@@ -52,7 +68,10 @@ export function bounds(gran: Gran, anchor: Date): { start: number; end: number }
       return { start: ms(new Date(y, m, 1)), end: ms(new Date(y, m + 1, 1)) }
     case 'year':
       return { start: ms(new Date(y, 0, 1)), end: ms(new Date(y + 1, 0, 1)) }
-    case 'all':
+    case 'fiscal': {
+      const { start, end } = fiscalYear(anchor)
+      return { start: ms(start), end: ms(end) }
+    }
     default:
       return { start: 0, end: Number.MAX_SAFE_INTEGER }
   }
@@ -69,7 +88,10 @@ export function shiftAnchor(gran: Gran, anchor: Date, dir: 1 | -1): Date {
       return new Date(y, m + dir, 1)
     case 'year':
       return new Date(y + dir, 0, 1)
-    case 'all':
+    case 'fiscal': {
+      const { start, end } = fiscalYear(anchor)
+      return dir === 1 ? end : fiscalYear(new Date(start.getTime() - 1)).start
+    }
     default:
       return anchor
   }
@@ -89,7 +111,10 @@ export function periodLabel(gran: Gran, anchor: Date, lang: Lang): string {
       return localDigits(`${months[anchor.getMonth()]} ${anchor.getFullYear()}`, lang)
     case 'year':
       return localDigits(anchor.getFullYear(), lang)
-    case 'all':
+    case 'fiscal': {
+      const y = new Date(start).getFullYear()
+      return localDigits(`${y}–${String(y + 1).slice(2)}`, lang)
+    }
     default:
       return t.period.allTime
   }

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useEffect } from 'react'
 
 import { db } from '@/db/client'
-import { transactions, wallets } from '@/db/schema'
+import { recurring, transactions, wallets } from '@/db/schema'
 import { usePreferences } from '@/hooks/use-preferences'
 import { updateBalanceWidget } from '@/widgets/update'
 
@@ -20,11 +20,13 @@ export function WidgetUpdater() {
   const { data: ws } = useLiveQuery(db.select().from(wallets))
   const { data: txs } = useLiveQuery(db.select().from(transactions).where(gte(transactions.date, monthStart())))
 
+  const { data: rules } = useLiveQuery(db.select().from(recurring))
+
   const prefs = usePreferences()
 
   useEffect(() => {
     updateBalanceWidget()
-  }, [ws, txs, prefs])
+  }, [ws, txs, rules, prefs])
 
   return null
 }

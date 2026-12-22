@@ -32,7 +32,7 @@ export default function TransactionForm() {
   const f = useFormat()
   const router = useRouter()
   const navigation = useNavigation()
-  const params = useLocalSearchParams<{ walletId?: string; id?: string; quick?: string }>()
+  const params = useLocalSearchParams<{ walletId?: string; id?: string; quick?: string; type?: Type }>()
   const editId = params.id ? Number(params.id) : null
   const { data: walletRows, updatedAt } = useLiveQuery(db.select().from(wallets))
   const list = walletRows ?? []
@@ -49,7 +49,7 @@ export default function TransactionForm() {
 
   // A line typed on Home, such as "tea 20", fills in the form.
   const [quick] = useState(() => (params.quick ? parseQuick(params.quick) : null))
-  const [type, setType] = useState<Type>(quick?.type ?? 'expense')
+  const [type, setType] = useState<Type>(params.type ?? quick?.type ?? 'expense')
   const [amount, setAmount] = useState(quick?.amount ? f.digits(quick.amount / 100) : '')
   const [walletId, setWalletId] = useState<number | null>(params.walletId ? Number(params.walletId) : null)
   const [picked, setPicked] = useState<string | null>(null)

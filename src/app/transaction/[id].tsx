@@ -71,6 +71,7 @@ export default function TransactionDetail() {
         <ThemedView type="backgroundElement" style={styles.card}>
           <Field label={t.common.wallet} value={wallet?.name ?? '—'} />
           <Field label={t.common.category} value={categories.label(tx.category)} />
+          {tx.fee ? <Field label={t.tx.fee} value={f.money(tx.fee)} /> : null}
           <Field label={t.common.date} value={f.date(tx.date)} />
           {tx.note?.trim() ? <Field label={t.common.note} value={tx.note.trim()} /> : null}
         </ThemedView>

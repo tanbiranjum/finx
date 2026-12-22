@@ -1,7 +1,7 @@
 // Run with `bun test`. Uses the real repo, drizzle driver and migrations; only
 // the native expo-sqlite module is swapped for an in-memory bun:sqlite database.
 import { Database } from 'bun:sqlite'
-import { beforeEach, expect, mock, test } from 'bun:test'
+import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator'
 
@@ -265,4 +265,89 @@ test('a backup brings own categories back, and an old backup without them still 
   await repo.importData(backup)
   expect(rows('categories')).toEqual([])
   expect(rows('transactions').some((t) => /^c\d+$/.test(t.category))).toBe(false)
+})
+
+describe('1.5', () => {
+  let a
+  let b
+  beforeEach(async () => {
+    await repo.createWallet({ name: 'bKash', opening: 100000 })
+    await repo.createWallet({ name: 'Cash' })
+    ;[a, b] = rows('wallets')
+      .slice(-2)
+      .map((w) => w.id)
+  })
+  const wallet = (id) => rows('wallets').find((w) => w.id === id)
+  const sms = (amount, fee, bank) =>
+    repo.addSmsTransaction({ walletId: a, type: 'expense', amount, fee, balance: bank, smsBody: 'x' })
+
+  test('a fee is added only when the bank balances prove it', async () => {
+    await sms(10000, 500, 89500) // first message: nothing to compare with
+    expect(wallet(a)).toMatchObject({ balance: 90000, sms_balance: 89500 })
+    const id = await sms(20000, 500, 69000) // fell by amount and fee
+    expect(rows('transactions').at(-1)).toMatchObject({ amount: 20500, fee: 500 })
+    await sms(1000, 500, 68000) // fell by the amount only
+    expect(rows('transactions').at(-1)).toMatchObject({ amount: 1000, fee: 500 })
+    expect(wallet(a).balance).toBe(68500)
+    await repo.deleteTransaction(id)
+    expect(wallet(a).balance).toBe(89000)
+  })
+
+  test('changing the bank of a wallet forgets the old balance, saving it unchanged does not', async () => {
+    await repo.updateWallet(a, { smsSender: 'bkash' })
+    await sms(100, 0, 5000)
+    await repo.updateWallet(a, { name: 'bKash 2', smsSender: 'bkash' })
+    expect(wallet(a).sms_balance).toBe(5000)
+    await repo.updateWallet(a, { name: 'bKash 3' })
+    expect(wallet(a).sms_balance).toBe(5000)
+    await repo.updateWallet(a, { smsSender: null })
+    expect(wallet(a).sms_balance).toBeNull()
+  })
+
+  test('a transfer fee is an expense, and goes with the transfer', async () => {
+    const before = [balance(a), balance(b), rows('transactions').length]
+    const make = () =>
+      repo.createTransfer({ fromWalletId: a, toWalletId: b, amount: 5000, fee: { amount: 90, note: 'Fee' } })
+    await make()
+    expect([balance(a), balance(b)]).toEqual([before[0] - 5090, before[1] + 5000])
+    const fee = rows('transactions').at(-1)
+    expect(fee).toMatchObject({ category: 'fees', amount: 90, wallet_id: a })
+    await repo.deleteTransfer(rows('transfers').at(-1).id)
+    expect([balance(a), balance(b), rows('transactions').length]).toEqual(before)
+    await make()
+    await repo.deleteTransaction(rows('transactions').at(-1).id) // the fee alone
+    expect(rows('transfers').at(-1).fee_transaction_id).toBeNull()
+    expect(balance(a)).toBe(before[0] - 5000)
+  })
+
+  test('records move money only through their entry', async () => {
+    const start = balance(a)
+    const entry = { walletId: a, type: 'expense', category: 'utilities' }
+    const top = await repo.addRecord({ kind: 'cow', data: { name: 'লাল গরু' } })
+    const paid = await repo.addRecord({ kind: 'cost', parentId: top, amount: 300, entry })
+    expect(balance(a)).toBe(start - 300)
+    const txId = rows('records').at(-1).transaction_id
+    await repo.updateTransaction(txId, { amount: 400 })
+    expect(rows('records').at(-1).amount).toBe(400)
+    await repo.deleteRecord(paid)
+    expect(balance(a)).toBe(start)
+    await repo.addRecord({ kind: 'cost', parentId: top, amount: 50, entry })
+    await repo.deleteRecord(top) // the money was spent, only the tracking ends
+    expect(rows('records')).toEqual([])
+    expect(balance(a)).toBe(start - 50)
+  })
+
+  test('records survive a backup, and broken links are dropped', async () => {
+    const top = await repo.addRecord({ kind: 'cow', data: { name: 'লাল গরু' } })
+    await repo.addRecord({ kind: 'cost', parentId: top, amount: 5, entry: { walletId: a, type: 'expense' } })
+    const file = JSON.parse(JSON.stringify(await repo.exportData()))
+    await repo.importData(file)
+    expect(JSON.parse(rows('records')[0].data)).toEqual({ name: 'লাল গরু' })
+    expect(rows('records')[1].transaction_id).not.toBeNull()
+    file.extra.records[0].transactionId = 99999
+    file.extra.records[1].parentId = 99999
+    file.extra.records.reverse()
+    await repo.importData(file)
+    expect(rows('records').map((r) => [r.kind, r.transaction_id])).toEqual([['cow', null]])
+  })
 })

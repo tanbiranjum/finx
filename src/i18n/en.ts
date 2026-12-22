@@ -41,6 +41,7 @@ export const en = {
     previous: 'Previous',
     next: 'Next',
     share: 'Share',
+    noWallet: 'No wallet',
   },
 
   tabs: { home: 'Home', activity: 'Activity', wallets: 'Wallets', people: 'People', settings: 'Settings' },
@@ -73,6 +74,7 @@ export const en = {
     thisWeek: 'This week',
     thisMonth: 'This month',
     thisYear: 'This year',
+    fiscalYear: 'Fiscal year',
     allTime: 'All time',
     pickMonth: 'Pick a month',
   },
@@ -106,6 +108,8 @@ export const en = {
   transfer: {
     title: 'Transfer',
     from: 'From wallet',
+    fee: 'Fee (optional)',
+    feeNote: 'Transfer fee',
     to: 'To wallet',
     fromName: (name: string) => `From ${name}`,
     toName: (name: string) => `To ${name}`,
@@ -116,6 +120,7 @@ export const en = {
   },
 
   tx: {
+    fee: 'Fee in the SMS',
     title: 'Entry',
     new: 'New entry',
     edit: 'Edit entry',
@@ -220,6 +225,8 @@ export const en = {
     noIncome: 'No income in this period.',
     noExpense: 'No spending in this period.',
     last6: 'Last 6 months',
+    fees: 'Fees',
+    feesHint: 'Cash-out, transfer and other fees',
   },
 
   quick: {
@@ -247,6 +254,9 @@ export const en = {
     intro: 'Tap the star to put a tool on Home.',
     pin: (name: string) => `Show ${name} on Home`,
     items: {
+      budget: { name: 'Budget', hint: 'See what is safe to spend today' },
+      ahead: { name: 'Month end', hint: 'What may be left after your repeating bills' },
+      meter: { name: 'Electricity meter', hint: 'How many days your recharge will last' },
       cash: { name: 'Cash counter', hint: 'Count your notes and fix your cash wallet' },
       words: { name: 'Amount in words', hint: 'Bangla words for cheques and receipts' },
     },
@@ -266,6 +276,54 @@ export const en = {
     oneMore: (note: string) => `One more ${note} taka note`,
     oneLess: (note: string) => `One less ${note} taka note`,
     howMany: (note: string) => `How many ${note} taka notes`,
+  },
+
+  budget: {
+    safe: 'Safe to spend today',
+    over: 'Over today’s limit by',
+    intro: 'How much do you want to spend in a month? FinX then shows one number for today.',
+    monthly: 'Budget for a month',
+    spent: 'Spent this month',
+    bills: 'Bills still to come',
+    billsHint: 'From your repeating entries',
+    daysLeft: 'Days left, with today',
+    widget: 'Big number on the widget',
+    stop: 'Stop using a budget',
+  },
+
+  check: {
+    missed: (gap: string) => `You may have missed ${gap}`,
+    compare: (wallet: string, bank: string, ours: string) => `The last ${wallet} SMS says ${bank}. FinX says ${ours}.`,
+    match: 'Fix balance',
+    add: 'Add entry',
+    matchTitle: (wallet: string, bank: string) => `Set ${wallet} to ${bank}?`,
+    matchLess: (gap: string) => `FinX adds an expense of ${gap}, called “Balance correction”.`,
+    matchMore: (gap: string) => `FinX adds an income of ${gap}, called “Balance correction”.`,
+    note: 'Balance correction',
+  },
+
+  ahead: {
+    left: (date: string) => `May be left on ${date}`,
+    hint: 'Counts only your repeating entries, not daily spending.',
+    now: 'You have now',
+    none: 'Nothing more is due this month. Add rent, salary or a bill that repeats to see it here.',
+    add: 'Add repeating entry',
+  },
+
+  meter: {
+    intro: 'Save each recharge. After the second one, FinX guesses how many days it will last.',
+    guess: 'This is a guess from your earlier recharges.',
+    days: (n: string) => `About ${n} days`,
+    lasts: (date: string) => `May last until ${date}`,
+    soon: 'It may run out today',
+    now: 'Recharge soon',
+    amount: 'Recharge amount',
+    paidFrom: 'Paid from',
+    save: 'Save recharge',
+    note: 'Electricity recharge',
+    delete: 'Delete recharge',
+    deleteMoney: 'The money goes back to the wallet.',
+    deleteOnly: 'No wallet changes.',
   },
 
   words: { hint: 'Press and hold the words to copy them.' },
@@ -418,6 +476,7 @@ export const en = {
     travel: 'Travel',
     fun: 'Fun',
     family: 'Family',
+    fees: 'Fees',
     other: 'Other',
     salary: 'Salary',
     business: 'Business',

@@ -18,6 +18,7 @@ const ARROW_OUT = String.fromCodePoint(0xf005c) // arrow-top-right
 
 export type BalanceWidgetData = {
   total: number
+  safe: number | null // shown instead of the total when the user chose it
   income: number
   spend: number
   prefs: Preferences
@@ -61,7 +62,7 @@ function Stat({ icon, label, value, colors }: { icon: string; label: string; val
 }
 
 /** Home-screen widget mirroring the dashboard's "Total balance" card. */
-function BalanceWidget({ total, income, spend, prefs, mode }: BalanceWidgetData & { mode: 'light' | 'dark' }) {
+function BalanceWidget({ total, safe, income, spend, prefs, mode }: BalanceWidgetData & { mode: 'light' | 'dark' }) {
   'use no memo'
   const colors: Palette = Colors[prefs.look][mode]
   const t = strings(prefs.lang)
@@ -80,11 +81,11 @@ function BalanceWidget({ total, income, spend, prefs, mode }: BalanceWidgetData 
         padding: 16,
       }}>
       <TextWidget
-        text={t.home.totalBalance}
+        text={safe === null ? t.home.totalBalance : safe < 0 ? t.budget.over : t.budget.safe}
         style={{ fontSize: 13, fontFamily: TEXT_FONT, color: colors.heroAccent }}
       />
       <TextWidget
-        text={money(total)}
+        text={money(safe === null ? total : Math.abs(safe))}
         maxLines={1}
         style={{ fontSize: 30, fontFamily: BOLD_FONT, fontWeight: '700', color: colors.heroText }}
       />

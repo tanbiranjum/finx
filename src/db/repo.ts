@@ -7,8 +7,10 @@ import {
   debts,
   type NewPerson,
   persons,
+  records,
   recurring,
   settings,
+  type ToolRecord,
   transactions,
   transfers,
   wallets,
@@ -50,7 +52,15 @@ export async function updateWallet(
   id: number,
   input: { name?: string; color?: string; icon?: string; smsSender?: string | null },
 ) {
-  await db.update(wallets).set(input).where(eq(wallets.id, id))
+  // A balance from another bank's SMS says nothing about this one.
+  const smsBalance =
+    input.smsSender === undefined
+      ? undefined
+      : sql`case when ${wallets.smsSender} is ${input.smsSender} then ${wallets.smsBalance} end`
+  await db
+    .update(wallets)
+    .set({ ...input, smsBalance })
+    .where(eq(wallets.id, id))
 }
 
 export async function deleteWallet(id: number) {
@@ -76,6 +86,7 @@ type TransactionInput = {
   receipt?: string | null
   smsBody?: string | null
   shop?: string | null
+  fee?: number | null
   date?: number
 }
 
@@ -93,6 +104,7 @@ function postTransaction(tx: Tx, input: TransactionInput): number {
       receipt: input.receipt ?? null,
       smsBody: input.smsBody ?? null,
       shop: input.shop ?? null,
+      fee: input.fee ?? null,
       date: input.date ?? now(),
       createdAt: now(),
     })
@@ -107,6 +119,22 @@ function postTransaction(tx: Tx, input: TransactionInput): number {
 
 export async function addTransaction(input: TransactionInput) {
   return db.transaction((tx) => postTransaction(tx, input))
+}
+
+/**
+ * Add an entry from a bank SMS and remember the balance the bank stated.
+ * It is not known for every message whether the fee is inside the amount, so the
+ * bank's own balances decide: only when they fell by amount plus fee is it added.
+ */
+export async function addSmsTransaction(input: TransactionInput & { balance?: number }) {
+  return db.transaction((tx) => {
+    const { balance, ...entry } = input
+    const wallet = tx.select().from(wallets).where(eq(wallets.id, input.walletId)).get()
+    const fee = input.type === 'expense' ? (input.fee ?? 0) : 0
+    const onTop = balance != null && wallet?.smsBalance != null && wallet.smsBalance - input.amount - fee === balance
+    if (balance != null) tx.update(wallets).set({ smsBalance: balance }).where(eq(wallets.id, input.walletId)).run()
+    return postTransaction(tx, { ...entry, fee: fee || null, amount: input.amount + (onTop ? fee : 0) })
+  })
 }
 
 /**
@@ -161,19 +189,73 @@ export async function updateTransaction(
       })
       .where(eq(transactions.id, id))
       .run()
+    tx.update(records)
+      .set({ amount: next.amount, date: input.date ?? old.date })
+      .where(eq(records.transactionId, id))
+      .run()
   })
 }
 
+/** Delete a transaction and move its money back, inside the caller's db transaction. */
+function removeTransaction(tx: Tx, id: number) {
+  const row = tx.select().from(transactions).where(eq(transactions.id, id)).get()
+  if (!row) return
+  const reverse = row.type === 'income' ? -row.amount : row.amount
+  tx.update(wallets)
+    .set({ balance: sql`${wallets.balance} + ${reverse}` })
+    .where(eq(wallets.id, row.walletId))
+    .run()
+  tx.delete(transactions).where(eq(transactions.id, id)).run()
+}
+
 export async function deleteTransaction(id: number) {
-  await db.transaction((tx) => {
-    const row = tx.select().from(transactions).where(eq(transactions.id, id)).get()
+  db.transaction((tx) => removeTransaction(tx, id))
+}
+
+// ----------------------------------------------------------------------------
+// Records — rows of the small tools
+// ----------------------------------------------------------------------------
+
+type RecordInput = {
+  kind: string
+  parentId?: number | null
+  amount?: number
+  date?: number
+  data?: Record<string, unknown>
+  /** Also post the amount to a wallet, as a normal entry. */
+  entry?: { walletId: number; type: 'income' | 'expense'; category?: string; note?: string }
+}
+
+export async function addRecord(input: RecordInput): Promise<number> {
+  const { kind, parentId = null, amount = 0, date = now(), data = {}, entry } = input
+  return db.transaction((tx) => {
+    const transactionId = entry && amount > 0 ? postTransaction(tx, { ...entry, amount, date }) : null
+    return tx
+      .insert(records)
+      .values({ kind, parentId, transactionId, amount, date, data, createdAt: now() })
+      .returning({ id: records.id })
+      .get().id
+  })
+}
+
+/** Change a record that has no linked entry. A linked one follows `updateTransaction`. */
+export async function updateRecord(
+  id: number,
+  input: { amount?: number; date?: number; data?: Record<string, unknown> },
+) {
+  await db.update(records).set(input).where(eq(records.id, id))
+}
+
+/**
+ * Delete a record. Its own entry is undone. The rows inside it go too, but their
+ * entries stay: that money was really spent, only the tracking ends.
+ */
+export async function deleteRecord(id: number) {
+  db.transaction((tx) => {
+    const row = tx.select().from(records).where(eq(records.id, id)).get()
     if (!row) return
-    const reverse = row.type === 'income' ? -row.amount : row.amount
-    tx.update(wallets)
-      .set({ balance: sql`${wallets.balance} + ${reverse}` })
-      .where(eq(wallets.id, row.walletId))
-      .run()
-    tx.delete(transactions).where(eq(transactions.id, id)).run()
+    tx.delete(records).where(eq(records.id, id)).run()
+    if (row.transactionId) removeTransaction(tx, row.transactionId)
   })
 }
 
@@ -237,19 +319,26 @@ export async function createTransfer(input: {
   fromWalletId: number
   toWalletId: number
   amount: number // positive minor units
+  /** Taken from the first wallet on top of the amount, as an entry in "Fees". */
+  fee?: { amount: number; note: string }
   note?: string
   date?: number
 }) {
   if (input.fromWalletId === input.toWalletId) throw new Error('Pick two different wallets.')
   if (input.amount <= 0) throw new Error('Amount must be greater than zero.')
   await db.transaction((tx) => {
+    const date = input.date ?? now()
+    const feeTransactionId = input.fee?.amount
+      ? postTransaction(tx, { ...input.fee, walletId: input.fromWalletId, type: 'expense', category: 'fees', date })
+      : null
     tx.insert(transfers)
       .values({
+        feeTransactionId,
         fromWalletId: input.fromWalletId,
         toWalletId: input.toWalletId,
         amount: input.amount,
         note: input.note,
-        date: input.date ?? now(),
+        date,
         createdAt: now(),
       })
       .run()
@@ -264,7 +353,7 @@ export async function createTransfer(input: {
   })
 }
 
-/** Undo a transfer: move the money back and remove the record. */
+/** Undo a transfer: move the money and its fee back and remove the record. */
 export async function deleteTransfer(id: number) {
   await db.transaction((tx) => {
     const row = tx.select().from(transfers).where(eq(transfers.id, id)).get()
@@ -278,6 +367,7 @@ export async function deleteTransfer(id: number) {
       .where(eq(wallets.id, row.toWalletId))
       .run()
     tx.delete(transfers).where(eq(transfers.id, id)).run()
+    if (row.feeTransactionId) removeTransaction(tx, row.feeTransactionId)
   })
 }
 
@@ -643,7 +733,7 @@ export type BackupData = {
 }
 
 /** Tables added after v3, parents before children. Backup and restore loop over them. */
-const EXTRA_TABLES = [categories]
+const EXTRA_TABLES = [categories, records]
 
 export async function exportData(): Promise<BackupData> {
   const extra = Object.fromEntries(EXTRA_TABLES.map((table) => [getTableName(table), db.select().from(table).all()]))
@@ -719,7 +809,22 @@ export async function importData(raw: unknown): Promise<{
   const knownCategory = <T extends { category: string }>(row: T): T =>
     /^c\d+$/.test(row.category) && !ownKeys.has(row.category) ? { ...row, category: 'other' } : row
   const transactionsIn = data.transactions.filter((t) => walletIds.has(t.walletId)).map(knownCategory)
-  const transfersOk = transfersIn.filter((t) => walletIds.has(t.fromWalletId) && walletIds.has(t.toWalletId))
+  const txIds = new Set(transactionsIn.map((t) => t.id))
+  const linkedTx = (id?: number | null) => (id != null && txIds.has(id) ? id : null)
+  const transfersOk = transfersIn
+    .filter((t) => walletIds.has(t.fromWalletId) && walletIds.has(t.toWalletId))
+    .map((t) => ({ ...t, feeTransactionId: linkedTx(t.feeTransactionId) }))
+  const extraRows = (table: (typeof EXTRA_TABLES)[number]): unknown[] => {
+    const rows = data.extra?.[getTableName(table)]
+    if (!Array.isArray(rows)) return []
+    if (table !== records) return rows
+    // Parents are always older than the rows inside them, so sort and drop orphans.
+    const kept = new Set<number>()
+    return [...(rows as ToolRecord[])]
+      .sort((a, b) => a.id - b.id)
+      .filter((r) => (r.parentId == null || kept.has(r.parentId)) && kept.add(r.id))
+      .map((r) => ({ ...r, transactionId: linkedTx(r.transactionId) }))
+  }
   const recurringOk = recurringIn.filter((r) => walletIds.has(r.walletId)).map(knownCategory)
   const debtsIn = data.debts
     .filter((d) => personIds.has(d.personId))
@@ -750,14 +855,11 @@ export async function importData(raw: unknown): Promise<{
     for (const rows of chunks(transfersOk)) tx.insert(transfers).values(rows).run()
     for (const rows of chunks(recurringOk)) tx.insert(recurring).values(rows).run()
     for (const rows of chunks(paymentsIn)) tx.insert(debtPayments).values(rows).run()
-    for (const table of EXTRA_TABLES) {
-      const rows = data.extra?.[getTableName(table)]
-      if (Array.isArray(rows))
-        for (const part of chunks(rows))
-          tx.insert(table)
-            .values(part as never)
-            .run()
-    }
+    for (const table of EXTRA_TABLES)
+      for (const part of chunks(extraRows(table)))
+        tx.insert(table)
+          .values(part as never)
+          .run()
   })
   return {
     wallets: data.wallets.length,

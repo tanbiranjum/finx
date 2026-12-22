@@ -8,12 +8,14 @@ import { Money } from '@/components/money'
 import { PeriodPicker } from '@/components/period-picker'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Card, Hint, Row } from '@/components/ui/kit'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { transactions, wallets } from '@/db/schema'
 import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
+import { feesIn } from '@/lib/budget'
 import { bounds, type Gran, periodLabel, shiftAnchor } from '@/lib/date-range'
 
 type CatType = 'expense' | 'income'
@@ -45,6 +47,7 @@ export default function ReportsScreen() {
         type: transactions.type,
         amount: transactions.amount,
         category: transactions.category,
+        fee: transactions.fee,
         date: transactions.date,
         walletId: transactions.walletId,
         walletName: wallets.name,
@@ -64,6 +67,7 @@ export default function ReportsScreen() {
   const income = inRange.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
   const expense = inRange.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
   const net = income - expense
+  const fees = feesIn(inRange)
   const inOutMax = Math.max(income, expense, 1)
 
   // Category breakdown for the chosen type.
@@ -150,6 +154,12 @@ export default function ReportsScreen() {
           </Pressable>
         </View>
 
+        {gran === 'fiscal' ? (
+          <Hint>
+            {f.date(bounds(gran, anchor).start)} – {f.date(bounds(gran, anchor).end - 1)}
+          </Hint>
+        ) : null}
+
         {/* income vs expense + net */}
         <ThemedView type="backgroundElement" style={styles.card}>
           <View style={styles.ioRow}>
@@ -175,6 +185,12 @@ export default function ReportsScreen() {
             <Money value={net} themeColor={net >= 0 ? 'positive' : 'negative'} type="smallBold" />
           </View>
         </ThemedView>
+
+        {fees > 0 ? (
+          <Card>
+            <Row icon="percent" title={t.reports.fees} subtitle={t.reports.feesHint} value={f.money(fees)} />
+          </Card>
+        ) : null}
 
         {/* category breakdown */}
         <View style={styles.sectionHead}>

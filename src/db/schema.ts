@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { type AnySQLiteColumn, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 /**
  * All monetary amounts are stored as integer minor units (cents) to avoid
@@ -14,6 +14,7 @@ export const wallets = sqliteTable('wallets', {
   icon: text('icon').notNull().default('wallet'),
   // Optional bank-SMS sender mapped to this wallet (bank id from lib/banks).
   smsSender: text('sms_sender'),
+  smsBalance: integer('sms_balance'), // what the bank's last SMS said is in the account
   createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
 })
 
@@ -29,6 +30,7 @@ export const transactions = sqliteTable('transactions', {
   receipt: text('receipt'), // local file uri of an attached receipt photo, optional
   smsBody: text('sms_body'), // raw bank SMS this tx was auto-imported from, optional
   shop: text('shop'), // who the SMS says was paid; used to learn categories
+  fee: integer('fee'), // the fee named in the SMS, for the monthly total. See addSmsTransaction
   date: integer('date').notNull(),
   createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
 })
@@ -72,6 +74,8 @@ export const transfers = sqliteTable('transfers', {
   amount: integer('amount').notNull(),
   note: text('note'),
   date: integer('date').notNull(),
+  // The fee is a normal expense entry, so reports count it.
+  feeTransactionId: integer('fee_transaction_id').references(() => transactions.id, { onDelete: 'set null' }),
   createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
 })
 
@@ -124,6 +128,21 @@ export const categories = sqliteTable('categories', {
   createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
 })
 
+/**
+ * Rows of the small tools (electricity meter and others). `kind` says which tool,
+ * `data` holds its own fields. Money moves only through the linked transaction.
+ */
+export const records = sqliteTable('records', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  kind: text('kind').notNull(),
+  parentId: integer('parent_id').references((): AnySQLiteColumn => records.id, { onDelete: 'cascade' }),
+  transactionId: integer('transaction_id').references(() => transactions.id, { onDelete: 'cascade' }),
+  amount: integer('amount').notNull().default(0),
+  date: integer('date').notNull(),
+  data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
+})
+
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
@@ -142,4 +161,5 @@ export type Transfer = typeof transfers.$inferSelect
 export type NewTransfer = typeof transfers.$inferInsert
 export type Recurring = typeof recurring.$inferSelect
 export type CustomCategory = typeof categories.$inferSelect
+export type ToolRecord = typeof records.$inferSelect
 export type NewRecurring = typeof recurring.$inferInsert

@@ -13,6 +13,7 @@ export type ParsedSms = {
   amount: number // minor units (BDT * 100); for bKash the fee is folded in
   balance?: number // minor units, the bank's stated balance (informational)
   note?: string // e.g. "ATM TXN"
+  fee?: number // minor units
   shop?: string // who was paid, in capitals; lets FinX learn a category
   category?: string // when the kind of message already tells it
 }
@@ -108,7 +109,9 @@ export function parseBkashSms(body: string): ParsedSms | null {
   const amount = amounts[0]
   if (amount === undefined || amount <= 0) return null
 
-  // Fee is ignored on bKash — the transaction amount already accounts for it.
+  // Whether the fee is on top of the amount is settled later, from the balances (addSmsTransaction).
+  const feeMatch = body.match(/\bFee:?\s*Tk\.?\s*([\d,]+(?:\.\d+)?)/i)
+  const fee = feeMatch ? toMinor(feeMatch[1]) || undefined : undefined
   const balMatch = body.match(/Balance:?\s*Tk\.?\s*([\d,]+(?:\.\d+)?)/i)
   const balance = balMatch ? toMinor(balMatch[1]) : undefined
 
@@ -117,7 +120,7 @@ export function parseBkashSms(body: string): ParsedSms | null {
     /\b(?:payment of|send money|sent|cash out)\b.*?\bto\s+(.+?)(?=\s+(?:is\s+)?successful|(?<!\b(?:dr|md|mr|mrs|ms|st|prof))\.\s|\.$|,|\s+ref\b|\s+fee\b|$)/is,
   )
   const category = note === 'Mobile Recharge' ? 'phone' : note === 'Bill Payment' ? 'bills' : undefined
-  return { type, amount, balance, note, shop: shopName(paidTo?.[1]), category }
+  return { type, amount, balance, note, shop: shopName(paidTo?.[1]), category, fee }
 }
 
 /**
@@ -147,7 +150,8 @@ export function parseStanChartSms(body: string): ParsedSms | null {
   const amount = amounts[0]
   if (amount === undefined || amount <= 0) return null
 
-  const balMatch = body.match(/Available\s+(?:credit|balance)(?:\s+is\s+now)?:?\s*BDT\s*([\d,]+(?:\.\d+)?)/i)
+  // "Available credit" on a card is what may still be borrowed, not a balance.
+  const balMatch = body.match(/Available\s+balance(?:\s+is\s+now)?:?\s*BDT\s*([\d,]+(?:\.\d+)?)/i)
   const balance = balMatch ? toMinor(balMatch[1]) : undefined
 
   // Best-effort note: merchant ("at X on/using"), reason ("pertaining to X."),

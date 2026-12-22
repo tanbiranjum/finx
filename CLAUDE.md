@@ -20,7 +20,7 @@ bunx tsc --noEmit      # type check (no package script for this)
 bun run db:generate    # generate a migration after editing src/db/schema.ts
 ```
 
-- `bun run test` runs `src/db/repo.test.js`, `src/lib/format.test.js` (money, dates, Bangla text, color contrast) , `src/lib/backup.test.js` (weekly backup, backup password, fake SMS rule) and `src/lib/quick.test.js` (one-line entry, Bangla number words, shops in SMS). It passes `--isolate`, which plain `bun test` does not, and the files fail without it. The first runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun run test -t "name"`. They are `.js` because `@types/bun` is not installed.
+- `bun run test` runs `src/db/repo.test.js`, `src/lib/format.test.js` (money, dates, Bangla text, color contrast), `src/lib/backup.test.js` (weekly backup, backup password, fake SMS rule), `src/lib/budget.test.js` (safe today, meter, fiscal year, fees) and `src/lib/quick.test.js` (one-line entry, Bangla number words, shops in SMS). It passes `--isolate`, which plain `bun test` does not, and the files fail without it. The first runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun run test -t "name"`. They are `.js` because `@types/bun` is not installed.
 - Do not run `reset-project`. It is the Expo starter script and it moves or deletes `src/`.
 - `/android` and `/ios` are generated and gitignored. Make native changes in `app.json` or `modules/`.
 - A release bump changes `version` in both `app.json` and `package.json`, plus `android.versionCode` in `app.json`.
@@ -38,6 +38,8 @@ Rules that keep money correct:
 - `db.transaction` callbacks must be synchronous: use `.run()`, `.get()`, or `.all()`, and never `await`. The expo-sqlite driver in drizzle-orm commits as soon as the callback returns, so an async callback runs outside the transaction and is not rolled back on failure.
 - Transfers live in their own table and never count as income or expense.
 - Debts and repayments move a wallet only when `walletId` is set. A null `walletId` means tracking only, or cash. In `recordPayment`, leaving `walletId` out falls back to the debt's wallet, so pass `null` for cash.
+- An SMS entry goes through `addSmsTransaction`, which stores the bank's stated balance in `wallets.smsBalance` and adds the fee only when the balances prove it is on top of the amount.
+- Tools keep their rows in `records` (`kind`, optional `parentId`, JSON `data`). Money moves only through the linked transaction: use `addRecord` with `entry`, and `deleteRecord`, which undoes that entry but not those of the rows inside.
 - Deleting a debt does not reverse wallet balances. This is intentional, and the confirm dialog says so. Deleting a transaction, transfer, or repayment does reverse them.
 - For bulk deletes, keep `.where(sql\`1 = 1\`)`. A bare `DELETE` skips SQLite's update hook, so live queries would not refresh.
 - `src/db/client.ts` turns on `PRAGMA foreign_keys`, which SQLite leaves off by default. `deleteWallet`, `deletePerson`, `deleteDebt`, and `resetData` rely on the cascades. Older app versions did not enforce them, so `importData` drops rows whose parent is missing.
@@ -47,7 +49,8 @@ Rules that keep money correct:
 1. Edit `src/db/schema.ts`, then run `bun run db:generate`. Commit everything it changes in `drizzle/`. The `.sql` files are bundled through `babel.config.js` and `metro.config.js`.
 2. Migrations run on app start in `src/app/_layout.tsx`, which blocks the UI until they finish. The headless tasks below call `ensureMigrated()` (`src/db/migrate.ts`), because after an update they can run before the app is opened.
 3. Watch for generated migrations that rebuild a table (create new, copy, `DROP TABLE`). Migrations run inside a transaction, where `PRAGMA foreign_keys=OFF` does nothing, so dropping a parent table would cascade and delete its child rows. Turn foreign keys off before `useMigrations` runs, or avoid the rebuild.
-4. For a new table, add it to `EXTRA_TABLES` in `src/db/repo.ts` (parents first), or backups will miss it.
+4. `ALTER TABLE ... ADD ... REFERENCES` is generated without its `ON DELETE` rule. Add it to the `.sql` by hand (see `0008`).
+5. For a new table, add it to `EXTRA_TABLES` in `src/db/repo.ts` (parents first), or backups will miss it.
 
 ### Entry points and background work
 

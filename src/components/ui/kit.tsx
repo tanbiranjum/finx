@@ -221,6 +221,15 @@ export function IconPicker({
   )
 }
 
+export function IconButton({ icon, label, onPress }: { icon: WalletIconName; label: string; onPress: () => void }) {
+  const theme = useTheme()
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
+      <MaterialCommunityIcons name={icon} size={22} color={theme.textSecondary} />
+    </Pressable>
+  )
+}
+
 /** Quiet red text button at the end of a form or detail screen. */
 export function DeleteLink({ label, onPress }: { label: string; onPress: () => void }) {
   const theme = useTheme()
@@ -257,5 +266,6 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.four,
   },
   iconPick: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   delete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.one, minHeight: 48 },
 })

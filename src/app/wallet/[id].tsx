@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
+import { BalanceCheck } from '@/components/home-cards'
 import { Money } from '@/components/money'
 import { PeriodPicker } from '@/components/period-picker'
 import { ThemedText } from '@/components/themed-text'
@@ -147,6 +148,8 @@ export default function WalletDetail() {
             </Pressable>
           </View>
         </View>
+
+        <BalanceCheck wallet={wallet} />
 
         <View style={styles.sectionHead}>
           <ThemedText type="subtitle" style={styles.sectionTitle}>
