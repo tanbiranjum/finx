@@ -26,7 +26,8 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
 
   const source = senderId(sender)
   if (!source) return
-  const parsed = parseTaught(taughtSender(sender), body) ?? bankForSender(sender)?.parse(body)
+  // The built-in reader goes first: it also knows fees and shops.
+  const parsed = bankForSender(sender)?.parse(body) ?? parseTaught(taughtSender(sender), body)
   if (!parsed) return
 
   const wallet = await findWalletBySmsSender(source)

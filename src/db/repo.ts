@@ -17,6 +17,7 @@ import {
 } from '@/db/schema'
 import { categoryKey } from '@/lib/categories'
 import { dayStart } from '@/lib/date-range'
+import { KHATA_YEAR_KEY } from '@/lib/khata'
 import { type Anchor, advance, type Frequency, firstOccurrence } from '@/lib/recurrence'
 
 /** Epoch-ms helper kept in one place so tests/screens stay consistent. */
@@ -32,6 +33,14 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 // Wallets
 // ----------------------------------------------------------------------------
 
+/** One bank feeds one wallet, so take the sender from the wallet that has it now. */
+async function releaseSender(smsSender: string, keep = -1) {
+  await db
+    .update(wallets)
+    .set({ smsSender: null, smsBalance: null })
+    .where(and(eq(wallets.smsSender, smsSender), ne(wallets.id, keep)))
+}
+
 export async function createWallet(input: {
   name: string
   color?: string
@@ -39,6 +48,7 @@ export async function createWallet(input: {
   opening?: number
   smsSender?: string | null
 }) {
+  if (input.smsSender) await releaseSender(input.smsSender)
   await db.insert(wallets).values({
     name: input.name,
     color: input.color,
@@ -58,6 +68,7 @@ export async function updateWallet(
     input.smsSender === undefined
       ? undefined
       : sql`case when ${wallets.smsSender} is ${input.smsSender} then ${wallets.smsBalance} end`
+  if (input.smsSender) await releaseSender(input.smsSender, id)
   await db
     .update(wallets)
     .set({ ...input, smsBalance })
@@ -263,6 +274,25 @@ export async function updateRecord(
  * Delete a record. Its own entry is undone. The rows inside it go too, but their
  * entries stay: that money was really spent, only the tracking ends.
  */
+/** Add to or take from the meals one person ate on a day. Reads and writes in one step, so fast taps all count. */
+export async function changeMeals(monthId: number, member: string, day: number, by: number) {
+  db.transaction((tx) => {
+    const old = tx
+      .select()
+      .from(records)
+      .where(and(eq(records.kind, 'mess_meal'), eq(records.parentId, monthId), eq(records.date, day)))
+      .all()
+      .find((r) => r.data.member === member)
+    const data = { member, count: Math.max(0, Number(old?.data.count ?? 0) + by) }
+    if (old && !data.count) tx.delete(records).where(eq(records.id, old.id)).run()
+    else if (old) tx.update(records).set({ data }).where(eq(records.id, old.id)).run()
+    else if (data.count)
+      tx.insert(records)
+        .values({ kind: 'mess_meal', parentId: monthId, amount: 0, date: day, data, createdAt: now() })
+        .run()
+  })
+}
+
 export async function deleteRecord(id: number) {
   db.transaction((tx) => {
     const row = tx.select().from(records).where(eq(records.id, id)).get()
@@ -652,10 +682,24 @@ export async function setDebtDue(id: number, dueDate: number | null) {
   await db.update(debts).set({ dueDate }).where(eq(debts.id, id))
 }
 
-/** Delete a debt. If it came from an old khata, the debts it took over are open again. */
-export async function deleteDebt(id: number) {
-  db.transaction((tx) => {
-    for (const old of tx.select().from(debts).where(eq(debts.carriedTo, id)).all()) {
+/**
+ * Delete a debt. If it came from an old khata, the debts it took over are open again,
+ * or belong to the newer khata when this one was carried on too. Returns false, and
+ * deletes nothing, while it has payments: the old debts would forget those.
+ */
+export async function deleteDebt(id: number): Promise<boolean> {
+  return db.transaction((tx) => {
+    const debt = tx.select().from(debts).where(eq(debts.id, id)).get()
+    const older = tx.select().from(debts).where(eq(debts.carriedTo, id)).all()
+    if (older.length && tx.select().from(debtPayments).where(eq(debtPayments.debtId, id)).get()) return false
+    if (debt?.carriedTo) {
+      tx.update(debts).set({ carriedTo: debt.carriedTo }).where(eq(debts.carriedTo, id)).run()
+      tx.delete(debts).where(eq(debts.id, id)).run()
+      return true
+    }
+    // The khata was undone, so offer to open it again.
+    if (older.length) tx.delete(settings).where(eq(settings.key, KHATA_YEAR_KEY)).run()
+    for (const old of older) {
       const paid = tx.select().from(debtPayments).where(eq(debtPayments.debtId, old.id)).all()
       const outstanding = old.principal - paid.reduce((s, p) => s + p.amount, 0)
       tx.update(debts)
@@ -664,6 +708,7 @@ export async function deleteDebt(id: number) {
         .run()
     }
     tx.delete(debts).where(eq(debts.id, id)).run()
+    return true
   })
 }
 
@@ -682,9 +727,20 @@ export async function openNewKhata(note: string): Promise<number> {
     for (const personId of people) {
       const theirs = open.filter((d) => d.personId === personId)
       const total = theirs.reduce((s, d) => s + d.outstanding, 0)
+      const dates = theirs.flatMap((d) => (d.dueDate ? [d.dueDate] : []))
+      const dueDate = dates.length ? Math.min(...dates) : null
       const fresh = tx
         .insert(debts)
-        .values({ personId, type: 'lend', principal: total, outstanding: total, note, date: now(), createdAt: now() })
+        .values({
+          personId,
+          type: 'lend',
+          principal: total,
+          outstanding: total,
+          note,
+          dueDate,
+          date: now(),
+          createdAt: now(),
+        })
         .returning({ id: debts.id })
         .get()
       for (const d of theirs)

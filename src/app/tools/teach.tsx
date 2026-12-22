@@ -9,7 +9,7 @@ import { addRecord, deleteRecord, updateWallet } from '@/db/repo'
 import { wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useRecords } from '@/hooks/use-records'
-import { senderId, taughtSender } from '@/lib/banks'
+import { BANKS, senderId, taughtSender } from '@/lib/banks'
 import { learnFormat, numbersIn, SMS_FORMAT, type SmsFormat } from '@/lib/sms-format'
 
 /** Teach FinX the SMS of a bank it does not know: paste one, tap the amount. */
@@ -38,6 +38,11 @@ export default function TeachScreen() {
     setBalance(null)
   }
 
+  const pickAmount = (index: number | null) => {
+    setAmount(index)
+    if (index === balance) setBalance(null)
+  }
+
   const save = async () => {
     if (!ready) return
     const format = learnFormat(body, { sender: from, type, amount, balance })
@@ -49,6 +54,18 @@ export default function TeachScreen() {
         destructive: false,
       })
       return
+    }
+    const linked = walletRows.find((w) => w.id === wallet)
+    const old = linked?.smsSender
+    if (linked && old && old !== id) {
+      const bank = BANKS.find((b) => b.id === old)?.label ?? old.replace('own:', '')
+      const ok = await confirm({
+        title: t.teach.replace,
+        message: t.teach.replaceMessage(linked.name, bank),
+        confirmLabel: t.teach.replaceYes,
+        destructive: true,
+      })
+      if (!ok) return
     }
     await addRecord({ kind: SMS_FORMAT, data: format })
     await updateWallet(wallet, { smsSender: id })
@@ -77,7 +94,7 @@ export default function TeachScreen() {
         <>
           <View>
             <Label>{t.teach.amount}</Label>
-            <Chips options={chips} value={amount} onChange={setAmount} />
+            <Chips options={chips} value={amount} onChange={pickAmount} />
           </View>
           <View>
             <Label>{t.teach.balance}</Label>

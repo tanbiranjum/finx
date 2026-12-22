@@ -401,6 +401,29 @@ describe('1.6 khata', () => {
     expect(open().every((d) => d.carried_to === null)).toBe(true)
   })
 
+  test('two khatas: deleting the first keeps one line, deleting the last opens it again', async () => {
+    await repo.setDebtDue(debtRows()[0].id, 5)
+    await repo.openNewKhata('1434')
+    const first = open()[0].id
+    await repo.openNewKhata('1435')
+    expect(open()[0].due_date).toBe(5)
+    expect(await repo.deleteDebt(first)).toBe(true)
+    expect(open().map((d) => d.outstanding)).toEqual([1200])
+    await repo.setSetting('khata_year', '1435')
+    expect(await repo.deleteDebt(open()[0].id)).toBe(true)
+    expect(open().map((d) => d.outstanding)).toEqual([700, 500])
+    expect(rows('settings').some((s) => s.key === 'khata_year')).toBe(false)
+  })
+
+  test('a new line with payments stays, or the old debt would forget them', async () => {
+    await repo.openNewKhata('1434')
+    await repo.recordPayment({ debtId: open()[0].id, amount: 200, walletId: null })
+    expect(await repo.deleteDebt(open()[0].id)).toBe(false)
+    await repo.deletePayment(rows('debt_payments').at(-1).id)
+    expect(await repo.deleteDebt(open()[0].id)).toBe(true)
+    expect(open().map((d) => d.outstanding)).toEqual([700, 500])
+  })
+
   test('survives a backup, also a damaged one', async () => {
     await repo.setDebtDue(debtRows()[0].id, 5)
     await repo.openNewKhata('1434')
@@ -412,4 +435,32 @@ describe('1.6 khata', () => {
     await repo.importData(file)
     expect(rows('debts').every((d) => d.carried_to === null)).toBe(true)
   })
+})
+
+test('one bank feeds one wallet', async () => {
+  const [a, b] = rows('wallets').map((w) => w.id)
+  await repo.updateWallet(a, { smsSender: 'own:NAGAD' })
+  await repo.updateWallet(b, { smsSender: 'own:NAGAD' })
+  expect(
+    rows('wallets')
+      .filter((w) => w.sms_sender === 'own:NAGAD')
+      .map((w) => w.id),
+  ).toEqual([b])
+})
+
+test('meals: fast taps all count, and zero leaves nothing behind', async () => {
+  const month = await repo.addRecord({ kind: 'mess', data: { name: 'Jan', members: 'A, B' } })
+  const meals = () =>
+    rows('records')
+      .filter((r) => r.kind === 'mess_meal')
+      .map((r) => JSON.parse(r.data))
+  await Promise.all([1, 2, 3].map(() => repo.changeMeals(month, 'A', 1000, 0.5)))
+  await repo.changeMeals(month, 'B', 1000, 0.5)
+  expect(meals()).toEqual([
+    { member: 'A', count: 1.5 },
+    { member: 'B', count: 0.5 },
+  ])
+  await repo.changeMeals(month, 'B', 1000, -0.5)
+  await repo.changeMeals(month, 'B', 1000, -0.5)
+  expect(meals()).toEqual([{ member: 'A', count: 1.5 }])
 })

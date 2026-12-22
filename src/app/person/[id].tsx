@@ -121,7 +121,8 @@ export default function PersonDetail() {
                   <Money value={d.type === 'lend' ? d.outstanding : -d.outstanding} signed type="smallBold" />
                 </View>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {f.date(d.date)} · {d.status === 'settled' ? t.common.settled : t.common.open}
+                  {f.date(d.date)} ·{' '}
+                  {d.carriedTo ? t.debt.moved : d.status === 'settled' ? t.common.settled : t.common.open}
                 </ThemedText>
                 {d.status === 'open' && d.dueDate ? <DueText dueDate={d.dueDate} /> : null}
               </Pressable>

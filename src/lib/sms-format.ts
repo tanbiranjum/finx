@@ -12,6 +12,8 @@ export type SmsFormat = {
   type: 'income' | 'expense'
   /** The first words, which say what kind of message it is. Also used as the note. */
   head: string
+  /** Words such as credited, debited or failed, in order. Another message must have the same ones. */
+  signals: string
   amount: Place
   balance: Place | null
 }
@@ -27,6 +29,19 @@ function tokens(body: string): Token[] {
   }))
 }
 
+// Beginnings of words that change what a message means. When they differ, FinX skips the
+// message, because a missed one is better than money in the wrong direction.
+const SIGNALS =
+  'credit debit receiv sent send paid pay deposit withdr cash transfer purchase add deduct charg refund revers fail declin cancel reject unsuccess success insufficien pending request will not due bill offer bonus win otp জমা উত্তোলন ক্রেডিট ডেবিট পেয়েছ পাঠা পেমেন্ট কেটে কাটা ফেরত ব্যর্থ বাতিল সফল হয়নি অপর্যাপ্ত অফার বোনাস'
+    .normalize('NFC')
+    .split(' ')
+
+const signalsOf = (list: Token[]) =>
+  list
+    .map((t) => t.text.toLowerCase().normalize('NFC'))
+    .filter((word) => SIGNALS.some((s) => word.startsWith(s)))
+    .join(' ')
+
 const shape = (list: Token[]) => list.map((t) => (t.number ? '#' : t.text.toLowerCase())).join(' ')
 const headOf = (list: Token[]) => shape(list.slice(0, 2))
 const placeOf = (list: Token[], i: number): Place => ({
@@ -39,11 +54,15 @@ export type SmsNumber = { index: number; text: string }
 
 /** Numbers that could be money, for the person to tap. Phone numbers, dates and codes are left out. */
 export function numbersIn(body: string): SmsNumber[] {
+  const text = asciiDigits(body)
   return tokens(body).flatMap((t, index) => {
-    const prev = body[t.start - 1] ?? ' '
-    const next = body[t.end] ?? ' '
-    const inCode = /[a-z]/i.test(next) || (/[a-z]/i.test(prev) && !/(?:tk|bdt)$/i.test(body.slice(0, t.start)))
-    const inDate = /[/:-]/.test(next) || /[/:-]/.test(prev)
+    const before = text.slice(0, t.start)
+    const after = text.slice(t.end)
+    const inCode =
+      (/^[a-z]/i.test(after) && !/^(?:tk|bdt)(?![a-z])/i.test(after)) ||
+      (/[a-z]$/i.test(before) && !/(?:tk|bdt)$/i.test(before))
+    // 12/05, 10:33 and 12-May, but not "500/-" or "Balance:500".
+    const inDate = /^(?:[/:]\d|-[\da-z])/i.test(after) || /(?:\d[/:]|[\da-z]-)$/i.test(before)
     const long = t.text.replace(/\D/g, '').length >= 10
     return t.number && !inCode && !inDate && !long && minor(t.text) > 0 ? [{ index, text: t.text }] : []
   })
@@ -59,6 +78,7 @@ export function learnFormat(
     sender: input.sender,
     type: input.type,
     head: headOf(list),
+    signals: signalsOf(list),
     amount: placeOf(list, input.amount),
     balance: input.balance === null ? null : placeOf(list, input.balance),
   }
@@ -69,10 +89,10 @@ export function learnFormat(
   return right ? format : null
 }
 
-/** Read a message with a taught format. Null unless its first words and the words around the amount match. */
+/** Read a message with a taught format. Null unless its first words, its signal words and the words around the amount match. */
 export function parseWithFormat(format: SmsFormat, body: string): ParsedSms | null {
   const list = tokens(body)
-  if (headOf(list) !== format.head) return null
+  if (headOf(list) !== format.head || signalsOf(list) !== format.signals) return null
   const find = (place: Place) => {
     const i = list.findIndex((t, n) => {
       const here = placeOf(list, n)

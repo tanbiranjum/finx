@@ -58,8 +58,14 @@ export default function DebtDetail() {
         message: t.debt.deleteMessage,
       })
     ) {
-      await deleteDebt(debtId)
-      router.back()
+      if (await deleteDebt(debtId)) router.back()
+      else
+        await confirm({
+          title: t.debt.cannotDelete,
+          message: debt?.carriedTo ? t.debt.cannotDeleteCarried : t.debt.cannotDeleteMessage,
+          confirmLabel: t.common.ok,
+          destructive: false,
+        })
     }
   }
 
@@ -72,8 +78,9 @@ export default function DebtDetail() {
   }
 
   const isLend = debt.type === 'lend'
-  const paid = debt.principal - debt.outstanding
   const payments = payRows ?? []
+  // Not principal minus outstanding: a debt moved to a new khata was not paid.
+  const paid = payments.reduce((s, p) => s + p.amount, 0)
 
   return (
     <ThemedView style={styles.container}>
@@ -89,7 +96,7 @@ export default function DebtDetail() {
                 </ThemedText>
                 <ThemedText type="small" style={{ color: theme.heroAccent }}>
                   {isLend ? t.debt.youLent : t.debt.youBorrowed} ·{' '}
-                  {debt.status === 'settled' ? t.common.settled : t.common.open}
+                  {debt.carriedTo ? t.debt.moved : debt.status === 'settled' ? t.common.settled : t.common.open}
                 </ThemedText>
               </View>
             </View>

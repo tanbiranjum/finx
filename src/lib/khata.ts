@@ -1,4 +1,5 @@
 import { type Lang, strings } from '@/i18n'
+import { dayStart } from '@/lib/date-range'
 import { asciiDigits, formatDate, formatMoney } from '@/lib/format'
 import { advance } from '@/lib/recurrence'
 
@@ -26,7 +27,8 @@ export function mobileNumber(phone: string | null | undefined): string | null {
 
 /** A polite reminder, always in Bangla. The person can change it before sending. */
 export function reminderText(d: { name: string; amount: number; dueDate: number | null; currency: string }): string {
-  const due = d.dueDate ? ` ${formatDate(d.dueDate, 'bn')} তারিখে দেওয়ার কথা ছিল।` : ''
+  const late = d.dueDate !== null && d.dueDate < dayStart(Date.now())
+  const due = d.dueDate ? ` ${formatDate(d.dueDate, 'bn')} তারিখে দেওয়ার কথা${late ? ' ছিল' : ''}।` : ''
   return `প্রিয় ${d.name}, আশা করি ভালো আছেন। আপনার কাছে আমার ${formatMoney(d.amount, d.currency, 'bn')} পাওনা আছে।${due} সুবিধামতো দিলে উপকার হয়। ধন্যবাদ।`
 }
 

@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useState } from 'react'
-import { Modal, Pressable, StyleSheet, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { ThemedText } from '@/components/themed-text'
 import { Button } from '@/components/ui/button'
@@ -68,7 +68,7 @@ export function DateField({ label, value, onChange, optional }: Props) {
               </ThemedText>
               <IconButton icon="chevron-right" label={t.common.next} onPress={() => step(1)} />
             </View>
-            <View style={styles.grid}>
+            <ScrollView contentContainerStyle={styles.grid}>
               {t.weekdaysShort.map((d) => (
                 <View key={d} style={styles.cell}>
                   <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} adjustsFontSizeToFit>
@@ -93,7 +93,7 @@ export function DateField({ label, value, onChange, optional }: Props) {
                   </Pressable>
                 ),
               )}
-            </View>
+            </ScrollView>
             {optional ? <Button variant="ghost" label={t.common.noDate} onPress={() => pick(null)} /> : null}
           </Pressable>
         </Pressable>
@@ -111,10 +111,11 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     paddingHorizontal: Spacing.three,
   },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: Spacing.three },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: Spacing.two },
   sheet: {
     borderRadius: Spacing.four,
-    padding: Spacing.two,
+    padding: Spacing.one,
+    maxHeight: '100%',
     gap: Spacing.two,
     maxWidth: 420,
     width: '100%',

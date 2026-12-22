@@ -1,8 +1,11 @@
-/** The form of each tool record. Labels are in `t.forms[kind]`, under the same keys. */
+/**
+ * The form of each tool record. Labels are in `t.forms[kind]`, under the same keys.
+ * A `member` field offers the names in the parent record's `members`.
+ */
 export type FieldSpec = {
   /** `amount` and `date` go to their own columns, everything else to `data`. */
   key: string
-  type: 'text' | 'money' | 'number' | 'date' | 'choice' | 'wallet'
+  type: 'text' | 'money' | 'number' | 'date' | 'choice' | 'wallet' | 'member'
   optional?: boolean
   /** For `choice`: the values. Their labels are in `t.forms.options`. */
   options?: string[]
@@ -10,8 +13,10 @@ export type FieldSpec = {
 
 export type FormSpec = {
   fields: FieldSpec[]
-  /** With a `wallet` field: the entry it adds to the chosen wallet. */
-  entry?: { type: 'income' | 'expense'; category: string }
+  /** The record has its own page, where its form is opened from. */
+  page?: boolean
+  /** With a `wallet` field: the entry it adds. The category can depend on a choice. */
+  entry?: { type: 'income' | 'expense'; category: string; categoryBy?: { key: string; map: Record<string, string> } }
 }
 
 const date: FieldSpec = { key: 'date', type: 'date' }
@@ -21,6 +26,7 @@ const name: FieldSpec = { key: 'name', type: 'text' }
 
 export const RECORD_FORMS = {
   samity: {
+    page: true,
     fields: [name, amount, { key: 'every', type: 'choice', options: ['monthly', 'weekly'] }, date],
   },
   samity_pay: { fields: [amount, date, wallet], entry: { type: 'expense', category: 'savings' } },
@@ -33,6 +39,52 @@ export const RECORD_FORMS = {
       { ...amount, optional: true },
       date,
     ],
+  },
+  mess: { page: true, fields: [name, { key: 'members', type: 'text' }] },
+  mess_cost: {
+    fields: [
+      amount,
+      { key: 'member', type: 'member' },
+      { key: 'split', type: 'choice', options: ['meals', 'equal'] },
+      { key: 'what', type: 'text', optional: true },
+      date,
+    ],
+  },
+  jar: { page: true, fields: [name, amount] },
+  jar_in: { fields: [amount, date, wallet], entry: { type: 'expense', category: 'savings' } },
+  jar_out: { fields: [amount, date, wallet], entry: { type: 'income', category: 'other' } },
+  eid: {
+    page: true,
+    fields: [
+      name,
+      date,
+      { key: 'gifts', type: 'money', optional: true },
+      { key: 'clothes', type: 'money', optional: true },
+      { key: 'travel', type: 'money', optional: true },
+      { key: 'food', type: 'money', optional: true },
+      { key: 'more', type: 'money', optional: true },
+    ],
+  },
+  eid_spend: {
+    fields: [
+      amount,
+      { key: 'part', type: 'choice', options: ['gifts', 'clothes', 'travel', 'food', 'more'] },
+      { key: 'what', type: 'text', optional: true },
+      date,
+      wallet,
+    ],
+    entry: {
+      type: 'expense',
+      category: 'other',
+      categoryBy: { key: 'part', map: { gifts: 'shopping', clothes: 'clothing', travel: 'travel', food: 'food' } },
+    },
+  },
+  cow: { page: true, fields: [name, date] },
+  cow_share: {
+    fields: [name, { key: 'shares', type: 'number' }, { key: 'paid', type: 'money', optional: true }],
+  },
+  cow_cost: {
+    fields: [amount, { key: 'what', type: 'choice', options: ['cow', 'feed', 'carry', 'butcher', 'more'] }, date],
   },
 } satisfies Record<string, FormSpec>
 

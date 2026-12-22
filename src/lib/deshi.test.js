@@ -5,6 +5,8 @@ mock.module('react-native', () => ({ Platform: { select: (o) => o.default ?? o.w
 const { banglaYear, khataSeason, mobileNumber, nextDue, reminderText } = await import('./khata')
 const { learnFormat, numbersIn, parseWithFormat } = await import('./sms-format')
 const { senderId, taughtSender } = await import('./banks')
+const { messTotals, namesIn, splitAmount, zakatDue } = await import('./split')
+const { monthStory } = await import('./story')
 const { RECORD_FORMS } = await import('./record-forms')
 const { en } = await import('../i18n/en')
 
@@ -34,6 +36,10 @@ test('the reminder is in Bangla, with the date only when there is one', () => {
   expect(text).toContain('৳৫০০.০০')
   expect(text).toContain('২০২৭')
   expect(text).not.toMatch(/[0-9a-z]/i)
+  expect(reminderText({ name: 'ক', amount: 1, dueDate: day(2020, 1, 3).getTime(), currency: 'BDT' })).toContain(
+    'কথা ছিল',
+  )
+  expect(reminderText({ name: 'ক', amount: 1, dueDate: Date.now() + 9e8, currency: 'BDT' })).not.toContain('ছিল')
   expect(reminderText({ name: 'রহিম', amount: 1, dueDate: null, currency: 'BDT' })).not.toContain('তারিখে')
 })
 
@@ -83,6 +89,27 @@ describe('taught SMS', () => {
     const last = numbersIn(text).at(-1).index
     expect(learnFormat(text, { sender: 'X', type: 'expense', amount: last, balance: null })).toBeNull()
   })
+  test('never the wrong direction, and never a failed payment', () => {
+    const learn = (text, type = 'income') =>
+      learnFormat(text, { sender: 'X', type, amount: numbersIn(text).at(-1).index, balance: null })
+    const credit = learn('Dear Customer, your A/C 1234 has been credited with BDT 5,000.00 on 12/05/2027')
+    expect(
+      parseWithFormat(credit, 'Dear Customer, your A/C 1234 has been credited with BDT 70.00 on 13/05/2027').amount,
+    ).toBe(7000)
+    expect(
+      parseWithFormat(credit, 'Dear Customer, your A/C 1234 has been debited with BDT 2,000.00 on 13/05/2027'),
+    ).toBeNull()
+    const paid = learn('Your payment of Tk 500.00 to DESCO is successful', 'expense')
+    expect(parseWithFormat(paid, 'Your payment of Tk 600.00 to DESCO is successful').amount).toBe(60000)
+    expect(parseWithFormat(paid, 'Your payment of Tk 600.00 to DESCO has failed')).toBeNull()
+    const bangla = learn('আপনার হিসাবে টাকা 500 জমা হয়েছে')
+    expect(parseWithFormat(bangla, 'আপনার হিসাবে টাকা 500 জমা হয়নি')).toBeNull()
+  })
+  test('amounts written in other ways can be tapped, dates and codes not', () => {
+    const offered = (text) => numbersIn(text).map((n) => n.text)
+    expect(offered('Paid Tk 500/- Balance:600.00 Amt:1,500.00 and 700Tk')).toEqual(['500', '600.00', '1,500.00', '700'])
+    expect(offered('on 12-May-27 12/05/2027 10:33 ref 7AB3 A-12')).toEqual([])
+  })
   test('senders: names and short codes, never a phone number', () => {
     expect(['Nagad', '16216', '১৬২১৬', '01712345678', '+8801712345678', 'x'].map(taughtSender)).toEqual([
       'NAGAD',
@@ -94,6 +121,60 @@ describe('taught SMS', () => {
     ])
     expect([senderId('bKash'), senderId('NAGAD'), senderId('01712345678')]).toEqual(['bkash', 'own:NAGAD', null])
   })
+})
+
+describe('shared costs', () => {
+  test('parts always add up', () => {
+    expect(splitAmount(10000, [1, 1, 1])).toEqual([3334, 3333, 3333])
+    expect(splitAmount(100, [2, 0, 1])).toEqual([67, 0, 33])
+    expect(splitAmount(100, [0, 0])).toEqual([0, 0])
+    for (const total of [1, 7, 99999, 12345678]) {
+      expect(splitAmount(total, [1.5, 30, 28.5, 7]).reduce((s, p) => s + p, 0)).toBe(total)
+    }
+  })
+  test('a mess month', () => {
+    const meals = [
+      { member: 'A', count: 20 },
+      { member: 'A', count: 10 },
+      { member: 'B', count: 30 },
+    ]
+    const costs = [
+      { member: 'A', amount: 60000, split: 'meals' },
+      { member: 'C', amount: 3000, split: 'equal' },
+    ]
+    const m = messTotals(['A', 'B', 'C'], meals, costs)
+    expect(m).toMatchObject({ rate: 1000, totalMeals: 60, total: 63000 })
+    expect(m.people.map((p) => [p.name, p.cost, p.balance])).toEqual([
+      ['A', 31000, 29000],
+      ['B', 31000, -31000],
+      ['C', 1000, 2000],
+    ])
+  })
+  test('nobody disappears: a person taken off the list, or bazar before any meal', () => {
+    const gone = messTotals(['A'], [{ member: 'B', count: 1 }], [{ member: 'A', amount: 500, split: 'meals' }])
+    expect(gone.people.find((p) => p.name === 'B')).toMatchObject({ cost: 500, balance: -500 })
+    const early = messTotals(['A', 'B'], [], [{ member: 'A', amount: 500, split: 'meals' }])
+    expect(early.people.map((p) => p.balance)).toEqual([250, -250])
+  })
+  test('names', () => expect(namesIn('Rafi, সুমন ,, Rafi\nTareq')).toEqual(['Rafi', 'সুমন', 'Tareq']))
+  test('zakat', () => {
+    expect([zakatDue(100000, 100000), zakatDue(99999, 100000), zakatDue(100000, 0)]).toEqual([2500, 0, 0])
+  })
+})
+
+test('month story', () => {
+  const at = (d, h = 9) => new Date(2026, 11, d, h).getTime()
+  const e = (o) => ({ type: 'expense', amount: 100, category: 'food', note: null, date: at(1), ...o })
+  const month = [
+    e({}),
+    e({ date: at(1, 20) }),
+    e({ amount: 600, category: 'rent', date: at(3) }),
+    e({ type: 'income', amount: 1000 }),
+  ]
+  const s = monthStory(month, [e({ amount: 1000 })], at(1, 0), at(6, 0))
+  expect(s).toMatchObject({ income: 1000, spent: 800, change: -20, quietDays: 3, count: 4 })
+  expect(s.top).toEqual({ category: 'rent', amount: 600, percent: 75 })
+  expect(monthStory([], [], at(1, 0), at(2, 0))).toMatchObject({ spent: 0, change: null, top: null, biggest: null })
 })
 
 test('every form field and option has a label', () => {

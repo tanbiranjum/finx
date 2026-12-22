@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { Stack } from 'expo-router'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, type TextInputProps, View } from 'react-native'
 
 import { ThemedText } from '@/components/themed-text'
@@ -26,10 +26,21 @@ export function Page({
   title: string
   /** Shows a pencil in the header. */
   onEdit?: () => void
-  action?: { label: string; onPress: () => void; disabled?: boolean }
+  action?: { label: string; onPress: () => void | Promise<unknown>; disabled?: boolean }
   children: ReactNode
 }) {
   const t = useT()
+  // A second fast tap must not save twice. State would be too late for that.
+  const busy = useRef(false)
+  const press = async () => {
+    if (!action || busy.current) return
+    busy.current = true
+    try {
+      await action.onPress()
+    } finally {
+      busy.current = false
+    }
+  }
   return (
     <FormScreen>
       <Stack.Screen
@@ -46,7 +57,7 @@ export function Page({
       </ScrollView>
       {action ? (
         <Footer>
-          <Button {...action} />
+          <Button {...action} onPress={press} />
         </Footer>
       ) : null}
     </FormScreen>
@@ -230,6 +241,28 @@ export function IconPicker({
   )
 }
 
+/** Minus, a value, plus. */
+export function Stepper({
+  value,
+  label,
+  onLess,
+  onMore,
+}: {
+  value: string
+  label: string
+  onLess: () => void
+  onMore: () => void
+}) {
+  const t = useT()
+  return (
+    <View style={styles.stepper}>
+      <IconButton icon="minus-circle-outline" label={`${label}: ${t.common.less}`} onPress={onLess} />
+      <ThemedText style={styles.stepValue}>{value}</ThemedText>
+      <IconButton icon="plus-circle-outline" label={`${label}: ${t.common.more}`} onPress={onMore} />
+    </View>
+  )
+}
+
 export function IconButton({ icon, label, onPress }: { icon: WalletIconName; label: string; onPress: () => void }) {
   const theme = useTheme()
   return (
@@ -277,6 +310,8 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.four,
   },
   iconPick: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center' },
+  stepValue: { minWidth: 32, textAlign: 'center', fontWeight: '700' },
   iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   delete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.one, minHeight: 48 },
 })
