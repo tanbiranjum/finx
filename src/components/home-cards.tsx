@@ -1,4 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
+import { and, eq } from 'drizzle-orm'
+import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
 import { Pressable, StyleSheet, View } from 'react-native'
 
@@ -8,12 +10,16 @@ import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Spacing } from '@/constants/theme'
+import { db } from '@/db/client'
 import { correctBalance } from '@/db/repo'
-import type { Recurring, Transaction, Wallet } from '@/db/schema'
-import { useFormat, useT } from '@/hooks/use-preferences'
+import { debts, type Recurring, type Transaction, type Wallet } from '@/db/schema'
+import { useFormat, usePreferences, useT } from '@/hooks/use-preferences'
 import { useSetting } from '@/hooks/use-setting'
 import { useTheme } from '@/hooks/use-theme'
+import { useToday } from '@/hooks/use-today'
 import { BUDGET_KEY, balanceGap, safeToday } from '@/lib/budget'
+import { hiddenMoney } from '@/lib/format'
+import { banglaYear, KHATA_YEAR_KEY, khataSeason } from '@/lib/khata'
 
 /** Home: what can still be spent today. Shown once a budget is set. */
 export function SafeCard({ entries, rules }: { entries: Transaction[]; rules: Recurring[] }) {
@@ -21,8 +27,9 @@ export function SafeCard({ entries, rules }: { entries: Transaction[]; rules: Re
   const t = useT()
   const router = useRouter()
   const budget = Number(useSetting(BUDGET_KEY) ?? 0)
+  const now = useToday()
   if (!budget) return null
-  const { today } = safeToday(budget, entries, rules, Date.now())
+  const { today } = safeToday(budget, entries, rules, now)
 
   return (
     <Pressable
@@ -46,16 +53,44 @@ export function SafeCard({ entries, rules }: { entries: Transaction[]; rules: Re
   )
 }
 
+/** Home, in the days after Pohela Boishakh: open the new khata. */
+export function KhataCard() {
+  const t = useT()
+  const f = useFormat()
+  const router = useRouter()
+  const now = new Date(useToday())
+  const opened = useSetting(KHATA_YEAR_KEY)
+  const { data } = useLiveQuery(
+    db
+      .select({ id: debts.id })
+      .from(debts)
+      .where(and(eq(debts.type, 'lend'), eq(debts.status, 'open'))),
+  )
+  const year = banglaYear(now)
+  if (!khataSeason(now) || !data.length || opened === undefined || Number(opened) === year) return null
+  return (
+    <ThemedView type="backgroundElement" style={styles.check}>
+      <ThemedText style={styles.bold}>{t.hal.season(f.digits(year))}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {t.hal.openHint}
+      </ThemedText>
+      <Button size="sm" label={t.tools.items.hal.name} onPress={() => router.push('/tools/hal')} />
+    </ThemedView>
+  )
+}
+
 /** Shown when the balance in the bank's last SMS and the wallet differ. */
 export function BalanceCheck({ wallet }: { wallet: Wallet }) {
   const t = useT()
   const f = useFormat()
+  const { hideAmounts, currency } = usePreferences()
   const router = useRouter()
   const confirm = useConfirm()
   const gap = balanceGap(wallet)
   if (!gap || wallet.smsBalance === null) return null
   const bank = wallet.smsBalance
   const missed = f.money(Math.abs(gap))
+  const shown = (minor: number) => (hideAmounts ? hiddenMoney(currency) : f.money(minor))
 
   const match = async () => {
     const ok = await confirm({
@@ -69,9 +104,9 @@ export function BalanceCheck({ wallet }: { wallet: Wallet }) {
 
   return (
     <ThemedView type="backgroundElement" style={styles.check}>
-      <ThemedText style={styles.bold}>{t.check.missed(missed)}</ThemedText>
+      <ThemedText style={styles.bold}>{t.check.missed(shown(Math.abs(gap)))}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {t.check.compare(wallet.name, f.money(bank), f.money(wallet.balance))}
+        {t.check.compare(wallet.name, shown(bank), shown(wallet.balance))}
       </ThemedText>
       <View style={styles.buttons}>
         <View style={styles.flex}>

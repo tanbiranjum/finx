@@ -14,7 +14,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { BalanceCheck, SafeCard } from '@/components/home-cards'
+import { BalanceCheck, KhataCard, SafeCard } from '@/components/home-cards'
 import { Money } from '@/components/money'
 import { QuickAdd } from '@/components/quick-add'
 import { ThemedText } from '@/components/themed-text'
@@ -29,16 +29,13 @@ import { setSetting } from '@/db/repo'
 import { recurring, transactions, wallets } from '@/db/schema'
 import { useFormat, usePreferences, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
+import { useToday } from '@/hooks/use-today'
+import { monthRange } from '@/lib/budget'
 import { readableOn } from '@/lib/color'
-import { dayLabel, dayStart, groupByDay } from '@/lib/date-range'
+import { dayLabel, groupByDay } from '@/lib/date-range'
 import { PREF_KEYS } from '@/lib/preferences'
 
 const DAY = 24 * 60 * 60 * 1000
-
-function monthStart(): number {
-  const d = new Date()
-  return new Date(d.getFullYear(), d.getMonth(), 1).getTime()
-}
 
 type Card = {
   key: string
@@ -59,16 +56,21 @@ export default function Dashboard() {
   const f = useFormat()
   const router = useRouter()
   const { hideAmounts } = usePreferences()
+  const todayStart = useToday()
   const { data: walletRows } = useLiveQuery(db.select().from(wallets))
   // Ninety days: enough to find common entries, and it includes this month.
   const { data: latest } = useLiveQuery(
     db
       .select()
       .from(transactions)
-      .where(gte(transactions.date, dayStart(Date.now()) - 90 * DAY))
+      .where(gte(transactions.date, todayStart - 90 * DAY))
       .orderBy(desc(transactions.date)),
+    [todayStart],
   )
-  const monthTxns = useMemo(() => latest.filter((x) => x.date >= monthStart()), [latest])
+  const monthTxns = useMemo(() => {
+    const { start } = monthRange(todayStart)
+    return latest.filter((x) => x.date >= start)
+  }, [latest, todayStart])
   const { data: rules } = useLiveQuery(db.select().from(recurring))
   const { data: recent, updatedAt } = useLiveQuery(
     db.select().from(transactions).orderBy(desc(transactions.date)).limit(6),
@@ -78,7 +80,6 @@ export default function Dashboard() {
   const income = (monthTxns ?? []).filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
   const spend = (monthTxns ?? []).filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
 
-  const todayStart = useMemo(() => dayStart(Date.now()), [])
   const recentGroups = useMemo(() => groupByDay(recent ?? []), [recent])
 
   const [cardWidth, setCardWidth] = useState(0)
@@ -251,6 +252,7 @@ export default function Dashboard() {
             </View>
           </View>
 
+          <KhataCard />
           <SafeCard entries={latest} rules={rules} />
           {walletRows.map((w) => (
             <BalanceCheck key={w.id} wallet={w} />

@@ -40,9 +40,14 @@ describe('safe to spend today', () => {
   })
   test('rent day does not look like overspending', () => {
     const before = safeToday(10000, [], [rule({ amount: 5000, nextRun: at(2026, 12, 22) })], now).today
-    const posted = rule({ amount: 5000, nextRun: at(2027, 1, 22), lastPostedAt: now })
+    const next = (amount) => rule({ amount, nextRun: at(2027, 1, 22), lastPostedAt: now })
     expect(before).toBe(500)
-    expect(safeToday(10000, [spend(5000, at(2026, 12, 22))], [posted], now).today).toBe(500)
+    expect(safeToday(10000, [spend(5000, at(2026, 12, 22))], [next(5000)], now).today).toBe(500)
+    // the rule was deleted, or changed, after it posted
+    expect(safeToday(10000, [spend(5000, at(2026, 12, 22))], [], now).today).toBe(500)
+    expect(safeToday(10000, [spend(5000, at(2026, 12, 22)), spend(100, now)], [next(9000)], now).today).toBe(400)
+    // posted today for an earlier day
+    expect(safeToday(10000, [spend(5000, at(2026, 12, 20)), spend(100, now)], [next(5000)], now).today).toBe(400)
   })
   test('last day of the month', () => expect(safeToday(900, [], [], at(2026, 12, 31, 23)).daysLeft).toBe(1))
 })
@@ -69,6 +74,7 @@ test('electricity: earlier recharges give the use per day', () => {
   expect(meterEnds([r(500, 1), r(500, 1)])).toBeNull()
   // 1000 used in 10 days, so 500 lasts 5 days
   expect(meterEnds([r(500, 11), r(1000, 1)])).toBe(at(2026, 12, 16))
+  expect(meterEnds([r(250, 11), r(250, 11), r(1000, 1)])).toBe(at(2026, 12, 16))
 })
 
 test('balance gap', () => {

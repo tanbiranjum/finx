@@ -1,3 +1,4 @@
+import { asciiDigits } from './format'
 import { type ParsedSms, parseBkashSms, parseCityBankSms, parseStanChartSms } from './sms-parser'
 
 /** Banks whose SMS we can map to a wallet. Add a parser to enable auto-import. */
@@ -48,6 +49,23 @@ export function normalizeSender(sender: string): string {
 export function bankForSender(sender: string): Bank | null {
   const n = normalizeSender(sender)
   return BANKS.find((b) => b.senderAliases.some((a) => n.includes(a))) ?? null
+}
+
+/**
+ * How a sender is stored for a format the user taught: its letters, or a short code
+ * such as 16216. Null for a phone number, because a person can fake those messages.
+ */
+export function taughtSender(sender: string): string | null {
+  const letters = normalizeSender(sender)
+  if (letters.length > 1) return letters
+  const digits = asciiDigits(sender).replace(/\D/g, '')
+  return digits.length >= 3 && digits.length <= 6 ? digits : null
+}
+
+/** What `wallets.smsSender` holds: a bank id, or `own:` and a taught sender. */
+export function senderId(sender: string): string | null {
+  const own = taughtSender(sender)
+  return bankForSender(sender)?.id ?? (own && `own:${own}`)
 }
 
 export function bankById(id: string | null | undefined): Bank | null {

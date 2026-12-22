@@ -17,11 +17,13 @@ import { db } from '@/db/client'
 import { createWallet, updateWallet } from '@/db/repo'
 import { wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
+import { useRecords } from '@/hooks/use-records'
 import { useTheme } from '@/hooks/use-theme'
-import { BANKS } from '@/lib/banks'
+import { BANKS, senderId } from '@/lib/banks'
 import { WALLET_COLORS, WALLET_ICONS, type WalletIconName } from '@/lib/categories'
 import { readableOn } from '@/lib/color'
 import { parseMoney } from '@/lib/format'
+import { SMS_FORMAT, type SmsFormat } from '@/lib/sms-format'
 
 export default function WalletFormScreen() {
   const theme = useTheme()
@@ -64,6 +66,13 @@ export default function WalletFormScreen() {
       /* eslint-enable react-hooks/set-state-in-effect */
     }
   }, [editId, loaded, data])
+
+  // Senders the user taught, plus the one this wallet already has.
+  const { rows: formats } = useRecords<SmsFormat>(SMS_FORMAT)
+  const taughtIds = new Set(formats.map((r) => senderId(r.data.sender)).concat(smsSender))
+  const taught = [...taughtIds]
+    .filter((id) => id?.startsWith('own:'))
+    .map((id) => ({ id, label: id?.slice(4), supported: true }))
 
   const canSave = name.trim().length > 0 && !saving
 
@@ -185,7 +194,7 @@ export default function WalletFormScreen() {
           {t.wallets.smsHint}
         </ThemedText>
         <View style={styles.chips}>
-          {[{ id: null, label: t.common.none, supported: true }, ...BANKS].map((b) => {
+          {[{ id: null, label: t.common.none, supported: true }, ...BANKS, ...taught].map((b) => {
             const active = smsSender === b.id
             return (
               <Pressable

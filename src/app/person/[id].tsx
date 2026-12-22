@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
 import { useConfirm } from '@/components/confirm-dialog'
+import { DueText } from '@/components/due-text'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
@@ -122,6 +123,7 @@ export default function PersonDetail() {
                 <ThemedText type="small" themeColor="textSecondary">
                   {f.date(d.date)} · {d.status === 'settled' ? t.common.settled : t.common.open}
                 </ThemedText>
+                {d.status === 'open' && d.dueDate ? <DueText dueDate={d.dueDate} /> : null}
               </Pressable>
             ))}
           </View>

@@ -24,6 +24,7 @@ export const EXPENSE_CATEGORIES: Category[] = [
   { key: 'travel', icon: 'airplane' },
   { key: 'fun', icon: 'gamepad-variant' },
   { key: 'family', icon: 'account-group' },
+  { key: 'savings', icon: 'piggy-bank' },
   { key: 'fees', icon: 'percent' },
   { key: 'other', icon: 'dots-horizontal-circle' },
 ]

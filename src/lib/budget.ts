@@ -11,17 +11,7 @@ const DAY = 86400000
 type Entry = { type: 'income' | 'expense'; amount: number; date: number }
 type Rule = Pick<
   Recurring,
-  | 'type'
-  | 'amount'
-  | 'nextRun'
-  | 'endDate'
-  | 'frequency'
-  | 'interval'
-  | 'weekday'
-  | 'dayOfMonth'
-  | 'month'
-  | 'lastPostedAt'
-  | 'active'
+  'type' | 'amount' | 'nextRun' | 'endDate' | 'frequency' | 'interval' | 'weekday' | 'dayOfMonth' | 'month' | 'active'
 >
 
 export function monthRange(now: number): { start: number; end: number } {
@@ -53,15 +43,15 @@ export type Safe = { today: number; spent: number; bills: number; daysLeft: numb
 /**
  * What can still be spent today: the budget, less what is spent and the bills still
  * to come, shared over the days left. A repeating bill posted today is counted like
- * one paid earlier, so rent day does not look like overspending.
+ * one paid earlier, so rent day does not look like overspending. Those are the
+ * entries dated exactly at midnight; typed ones have the time of day.
  */
 export function safeToday(budget: number, entries: Entry[], rules: Rule[], now: number): Safe {
   const { start, end } = monthRange(now)
   const today = dayStart(now)
   const spentRows = entries.filter((e) => e.type === 'expense' && e.date >= start && e.date < end)
   const expenses = rules.filter((r) => r.type === 'expense')
-  const billsToday = sum(expenses.filter((r) => (r.lastPostedAt ?? 0) >= today))
-  const spentToday = Math.max(0, sum(spentRows.filter((e) => e.date >= today)) - billsToday)
+  const spentToday = sum(spentRows.filter((e) => e.date > today))
   const spent = sum(spentRows)
   const bills = sum(upcoming(expenses, end).map((u) => u.rule))
   const daysLeft = Math.round((end - today) / DAY)
@@ -83,7 +73,16 @@ export function feesIn(entries: { type: string; category: string; amount: number
  * changes with the season.
  */
 export function meterEnds(recharges: { amount: number; date: number }[]): number | null {
-  const list = recharges
+  // Two recharges on one day are one bigger recharge.
+  const byDay = new Map<number, { amount: number; date: number }>()
+  for (const r of recharges) {
+    const day = byDay.get(dayStart(r.date))
+    byDay.set(dayStart(r.date), {
+      amount: r.amount + (day?.amount ?? 0),
+      date: Math.max(r.date, day?.date ?? 0),
+    })
+  }
+  const list = [...byDay.values()]
     .filter((r) => r.amount > 0)
     .sort((a, b) => a.date - b.date)
     .slice(-6)

@@ -59,6 +59,11 @@ function RootNavigator() {
         name="modals/category-form"
         options={{ presentation: 'modal', headerShown: true, title: t.category.add }}
       />
+      <Stack.Screen name="modals/record-form" options={{ presentation: 'modal', headerShown: true, title: '' }} />
+      <Stack.Screen
+        name="modals/reminder"
+        options={{ presentation: 'modal', headerShown: true, title: t.reminder.title }}
+      />
       <Stack.Screen
         name="modals/wallet-form"
         options={{ presentation: 'modal', headerShown: true, title: t.wallets.newWallet }}

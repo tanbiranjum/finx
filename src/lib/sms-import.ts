@@ -2,13 +2,14 @@ import { and, eq, gte } from 'drizzle-orm'
 
 import { db } from '@/db/client'
 import { ensureMigrated } from '@/db/migrate'
-import { addSmsTransaction, findWalletBySmsSender, getSetting, learnedCategory } from '@/db/repo'
+import { addSmsTransaction, findWalletBySmsSender, getSetting, learnedCategory, listRecords } from '@/db/repo'
 import { transactions } from '@/db/schema'
 import { runAutoBackup } from '@/lib/backup'
-import { bankForSender } from '@/lib/banks'
+import { bankForSender, senderId, taughtSender } from '@/lib/banks'
 import { detectFakeSms, FAKE_SMS_KEY } from '@/lib/fake-sms'
 import { notifyFakeSms, notifyTxImported, setupNotifications } from '@/lib/notifications'
 import { loadPreferences } from '@/lib/preferences'
+import { parseWithFormat, SMS_FORMAT, type SmsFormat } from '@/lib/sms-format'
 
 /** Settings key for the "auto-import bank SMS" toggle. */
 export const SMS_IMPORT_KEY = 'sms_import'
@@ -23,12 +24,12 @@ export type IncomingSms = { sender: string; body: string }
 export async function importSms({ sender, body }: IncomingSms): Promise<void> {
   if ((await getSetting(SMS_IMPORT_KEY)) !== '1') return
 
-  const bank = bankForSender(sender)
-  if (!bank) return
-  const parsed = bank.parse(body)
+  const source = senderId(sender)
+  if (!source) return
+  const parsed = parseTaught(taughtSender(sender), body) ?? bankForSender(sender)?.parse(body)
   if (!parsed) return
 
-  const wallet = await findWalletBySmsSender(bank.id)
+  const wallet = await findWalletBySmsSender(source)
   if (!wallet) return
 
   // Skip if the same message was already imported in the last 2 minutes — the
@@ -42,7 +43,7 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
   if (dupe) return
 
   const { shop } = parsed
-  const txId = await addSmsTransaction({
+  const { id: txId, amount } = await addSmsTransaction({
     walletId: wallet.id,
     type: parsed.type,
     amount: parsed.amount,
@@ -59,12 +60,22 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
   await notifyTxImported({
     txId,
     type: parsed.type,
-    amount: parsed.amount,
+    amount,
     walletName: wallet.name,
     note: parsed.note,
     currency,
     lang,
   })
+}
+
+/** Try the formats the user taught for this sender. */
+function parseTaught(sender: string | null, body: string) {
+  for (const { data } of listRecords(SMS_FORMAT)) {
+    const format = data as SmsFormat
+    const parsed = format.sender === sender ? parseWithFormat(format, body) : null
+    if (parsed) return parsed
+  }
+  return null
 }
 
 /** Warn when a "you got money" SMS came from a normal number. The message is not kept. */

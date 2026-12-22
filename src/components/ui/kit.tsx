@@ -20,15 +20,24 @@ import type { WalletIconName } from '@/lib/categories'
 export function Page({
   title,
   action,
+  onEdit,
   children,
 }: {
   title: string
+  /** Shows a pencil in the header. */
+  onEdit?: () => void
   action?: { label: string; onPress: () => void; disabled?: boolean }
   children: ReactNode
 }) {
+  const t = useT()
   return (
     <FormScreen>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen
+        options={{
+          title,
+          headerRight: onEdit ? () => <IconButton icon="pencil" label={t.common.edit} onPress={onEdit} /> : undefined,
+        }}
+      />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.page}
@@ -120,7 +129,7 @@ export function Row({
         ) : null}
       </View>
       {value ? (
-        <ThemedText type="smallBold" themeColor={valueTone}>
+        <ThemedText type="smallBold" themeColor={valueTone} style={styles.value}>
           {value}
         </ThemedText>
       ) : null}
@@ -142,7 +151,7 @@ export function Field({ label, style, ...input }: TextInputProps & { label: stri
       <Label>{label}</Label>
       <TextInput
         accessibilityLabel={label}
-        style={[styles.input, { backgroundColor: theme.backgroundElement }, style]}
+        style={[styles.input, { backgroundColor: theme.backgroundElement }, input.multiline && styles.multiline, style]}
         {...input}
       />
     </View>
@@ -250,10 +259,12 @@ const styles = StyleSheet.create({
   label: { marginBottom: Spacing.one },
   card: { borderRadius: Spacing.four, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56, paddingVertical: Spacing.one },
-  rowText: { flex: 1, gap: 2 },
+  value: { flexShrink: 1, textAlign: 'right' },
+  rowText: { flexGrow: 1, flexShrink: 1, flexBasis: '45%', gap: 2 },
   icon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   field: {},
   input: { borderRadius: Spacing.three, padding: Spacing.three, fontSize: 16 },
+  multiline: { minHeight: 160, textAlignVertical: 'top' },
   money: { fontSize: 22, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: {

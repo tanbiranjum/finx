@@ -64,6 +64,13 @@
       "when": 1797923114970,
       "tag": "0008_motionless_chronomancer",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797923437592,
+      "tag": "0009_lowly_firebrand",
+      "breakpoints": true
     }
   ]
 }

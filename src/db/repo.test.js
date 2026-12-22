@@ -282,15 +282,28 @@ describe('1.5', () => {
     repo.addSmsTransaction({ walletId: a, type: 'expense', amount, fee, balance: bank, smsBody: 'x' })
 
   test('a fee is added only when the bank balances prove it', async () => {
-    await sms(10000, 500, 89500) // first message: nothing to compare with
-    expect(wallet(a)).toMatchObject({ balance: 90000, sms_balance: 89500 })
-    const id = await sms(20000, 500, 69000) // fell by amount and fee
+    await sms(10000, 500, 89400) // the balances do not explain the fee
+    expect(wallet(a)).toMatchObject({ balance: 90000, sms_balance: 89400 })
+    await repo.addSmsTransaction({ walletId: a, type: 'income', amount: 100, balance: 89500 })
+    const { id, amount } = await sms(20000, 500, 69000)
+    expect(amount).toBe(20500)
+    // fell by amount and fee
     expect(rows('transactions').at(-1)).toMatchObject({ amount: 20500, fee: 500 })
     await sms(1000, 500, 68000) // fell by the amount only
     expect(rows('transactions').at(-1)).toMatchObject({ amount: 1000, fee: 500 })
-    expect(wallet(a).balance).toBe(68500)
+    expect(wallet(a).balance).toBe(68600)
     await repo.deleteTransaction(id)
-    expect(wallet(a).balance).toBe(89000)
+    expect(wallet(a).balance).toBe(89100)
+  })
+
+  test('the first message is compared with the wallet, and one without a balance forgets the old', async () => {
+    await sms(10000, 500, 89500)
+    expect(rows('transactions').at(-1)).toMatchObject({ amount: 10500, fee: 500 })
+    await sms(700, 0, undefined)
+    expect(wallet(a).sms_balance).toBeNull()
+    await sms(100, 0, 1)
+    await repo.resetData({ transactions: true })
+    expect(wallet(a)).toMatchObject({ balance: 0, sms_balance: null })
   })
 
   test('changing the bank of a wallet forgets the old balance, saving it unchanged does not', async () => {
@@ -349,5 +362,54 @@ describe('1.5', () => {
     file.extra.records.reverse()
     await repo.importData(file)
     expect(rows('records').map((r) => [r.kind, r.transaction_id])).toEqual([['cow', null]])
+  })
+})
+
+describe('1.6 khata', () => {
+  let person
+  const debtRows = () => rows('debts').filter((d) => d.person_id === person)
+  const lend = (amount) => repo.createDebt({ personId: person, walletId: null, type: 'lend', amount })
+  beforeEach(async () => {
+    await repo.createPerson({ name: 'রহিম' })
+    person = rows('persons').at(-1).id
+    await lend(1000)
+    await lend(500)
+    await repo.createDebt({ personId: person, walletId: null, type: 'borrow', amount: 70 })
+    await repo.recordPayment({ debtId: debtRows()[0].id, amount: 300, walletId: null })
+  })
+  const open = () => debtRows().filter((d) => d.status === 'open' && d.type === 'lend')
+
+  test('a new khata keeps what is due in one line, and no wallet moves', async () => {
+    const money = [balance(1), balance(2)]
+    await repo.openNewKhata('1434')
+    expect(open()).toHaveLength(1)
+    expect(open()[0]).toMatchObject({ principal: 1200, outstanding: 1200, note: '1434', wallet_id: null })
+    expect(debtRows().find((d) => d.type === 'borrow').outstanding).toBe(70)
+    expect([balance(1), balance(2)]).toEqual(money)
+  })
+
+  test('a payment in the closed khata cannot be deleted, which would count it twice', async () => {
+    await repo.openNewKhata('1434')
+    await repo.deletePayment(rows('debt_payments').at(-1).id)
+    expect(open().reduce((s, d) => s + d.outstanding, 0)).toBe(1200)
+  })
+
+  test('deleting the new line opens the old ones again', async () => {
+    await repo.openNewKhata('1434')
+    await repo.deleteDebt(open()[0].id)
+    expect(open().map((d) => d.outstanding)).toEqual([700, 500])
+    expect(open().every((d) => d.carried_to === null)).toBe(true)
+  })
+
+  test('survives a backup, also a damaged one', async () => {
+    await repo.setDebtDue(debtRows()[0].id, 5)
+    await repo.openNewKhata('1434')
+    const file = JSON.parse(JSON.stringify(await repo.exportData()))
+    const before = rows('debts')
+    await repo.importData(file)
+    expect(rows('debts')).toEqual(before)
+    file.debts = file.debts.filter((d) => d.note !== '1434')
+    await repo.importData(file)
+    expect(rows('debts').every((d) => d.carried_to === null)).toBe(true)
   })
 })

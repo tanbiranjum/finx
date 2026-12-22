@@ -101,6 +101,9 @@ export const debts = sqliteTable('debts', {
   outstanding: integer('outstanding').notNull(),
   note: text('note'),
   date: integer('date').notNull(),
+  dueDate: integer('due_date'), // when it should be paid back, optional
+  // Halkhata: the debt in the new khata that took over what was still due here.
+  carriedTo: integer('carried_to').references((): AnySQLiteColumn => debts.id, { onDelete: 'set null' }),
   status: text('status', { enum: ['open', 'settled'] })
     .notNull()
     .default('open'),

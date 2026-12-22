@@ -16,6 +16,7 @@ import {
   wallets,
 } from '@/db/schema'
 import { categoryKey } from '@/lib/categories'
+import { dayStart } from '@/lib/date-range'
 import { type Anchor, advance, type Frequency, firstOccurrence } from '@/lib/recurrence'
 
 /** Epoch-ms helper kept in one place so tests/screens stay consistent. */
@@ -124,16 +125,23 @@ export async function addTransaction(input: TransactionInput) {
 /**
  * Add an entry from a bank SMS and remember the balance the bank stated.
  * It is not known for every message whether the fee is inside the amount, so the
- * bank's own balances decide: only when they fell by amount plus fee is it added.
+ * balances decide: only when they fell by amount plus fee is it added. The first
+ * message is compared with the wallet itself.
  */
 export async function addSmsTransaction(input: TransactionInput & { balance?: number }) {
   return db.transaction((tx) => {
     const { balance, ...entry } = input
     const wallet = tx.select().from(wallets).where(eq(wallets.id, input.walletId)).get()
     const fee = input.type === 'expense' ? (input.fee ?? 0) : 0
-    const onTop = balance != null && wallet?.smsBalance != null && wallet.smsBalance - input.amount - fee === balance
-    if (balance != null) tx.update(wallets).set({ smsBalance: balance }).where(eq(wallets.id, input.walletId)).run()
-    return postTransaction(tx, { ...entry, fee: fee || null, amount: input.amount + (onTop ? fee : 0) })
+    const before = wallet?.smsBalance ?? wallet?.balance
+    const onTop = balance != null && before != null && before - input.amount - fee === balance
+    // Without a balance in this message the old one is out of date, so forget it.
+    tx.update(wallets)
+      .set({ smsBalance: balance ?? null })
+      .where(eq(wallets.id, input.walletId))
+      .run()
+    const amount = input.amount + (onTop ? fee : 0)
+    return { id: postTransaction(tx, { ...entry, fee: fee || null, amount }), amount }
   })
 }
 
@@ -224,6 +232,11 @@ type RecordInput = {
   data?: Record<string, unknown>
   /** Also post the amount to a wallet, as a normal entry. */
   entry?: { walletId: number; type: 'income' | 'expense'; category?: string; note?: string }
+}
+
+/** All rows of one kind, for code outside React. Screens use `useRecords`. */
+export function listRecords(kind: string): ToolRecord[] {
+  return db.select().from(records).where(eq(records.kind, kind)).orderBy(desc(records.id)).all()
 }
 
 export async function addRecord(input: RecordInput): Promise<number> {
@@ -408,7 +421,7 @@ export async function createRecurring(input: {
         amount: input.amount,
         category: input.category,
         note: input.note ?? undefined,
-        date: stamp,
+        date: dayStart(stamp), // like the ones the runner posts
       })
     }
     tx.insert(recurring)
@@ -562,6 +575,7 @@ export async function createDebt(input: {
   amount: number // positive minor units
   note?: string
   date?: number
+  dueDate?: number | null
 }) {
   const walletId = input.walletId ?? null
   // lend = money leaves wallet; borrow = money enters wallet.
@@ -576,6 +590,7 @@ export async function createDebt(input: {
         outstanding: input.amount,
         note: input.note,
         date: input.date ?? now(),
+        dueDate: input.dueDate ?? null,
         status: 'open',
         createdAt: now(),
       })
@@ -633,8 +648,50 @@ export async function recordPayment(input: {
   })
 }
 
+export async function setDebtDue(id: number, dueDate: number | null) {
+  await db.update(debts).set({ dueDate }).where(eq(debts.id, id))
+}
+
+/** Delete a debt. If it came from an old khata, the debts it took over are open again. */
 export async function deleteDebt(id: number) {
-  await db.delete(debts).where(eq(debts.id, id))
+  db.transaction((tx) => {
+    for (const old of tx.select().from(debts).where(eq(debts.carriedTo, id)).all()) {
+      const paid = tx.select().from(debtPayments).where(eq(debtPayments.debtId, old.id)).all()
+      const outstanding = old.principal - paid.reduce((s, p) => s + p.amount, 0)
+      tx.update(debts)
+        .set({ carriedTo: null, outstanding, status: outstanding > 0 ? 'open' : 'settled' })
+        .where(eq(debts.id, old.id))
+        .run()
+    }
+    tx.delete(debts).where(eq(debts.id, id)).run()
+  })
+}
+
+/**
+ * Halkhata: close the old khata. What each person still owes moves into one new
+ * debt. No wallet changes, because no money moves. Returns how many people it was.
+ */
+export async function openNewKhata(note: string): Promise<number> {
+  return db.transaction((tx) => {
+    const open = tx
+      .select()
+      .from(debts)
+      .where(and(eq(debts.type, 'lend'), eq(debts.status, 'open')))
+      .all()
+    const people = new Set(open.map((d) => d.personId))
+    for (const personId of people) {
+      const theirs = open.filter((d) => d.personId === personId)
+      const total = theirs.reduce((s, d) => s + d.outstanding, 0)
+      const fresh = tx
+        .insert(debts)
+        .values({ personId, type: 'lend', principal: total, outstanding: total, note, date: now(), createdAt: now() })
+        .returning({ id: debts.id })
+        .get()
+      for (const d of theirs)
+        tx.update(debts).set({ outstanding: 0, status: 'settled', carriedTo: fresh.id }).where(eq(debts.id, d.id)).run()
+    }
+    return people.size
+  })
 }
 
 /** Undo a repayment: restore outstanding, reverse the wallet move, reopen if needed. */
@@ -643,6 +700,8 @@ export async function deletePayment(paymentId: number) {
     const pay = tx.select().from(debtPayments).where(eq(debtPayments.id, paymentId)).get()
     if (!pay) return
     const debt = tx.select().from(debts).where(eq(debts.id, pay.debtId)).get()
+    // Its rest is counted in the new khata now, so opening it again would count it twice.
+    if (debt?.carriedTo) return
     if (debt) {
       const newOutstanding = debt.outstanding + pay.amount
       if (pay.walletId != null) {
@@ -707,7 +766,7 @@ export async function resetData(sel: ResetSelection) {
       tx.delete(transactions).where(all).run()
       // Transfers also move balances; clear them so zeroed balances stay consistent.
       tx.delete(transfers).where(all).run()
-      tx.update(wallets).set({ balance: 0 }).run()
+      tx.update(wallets).set({ balance: 0, smsBalance: null }).run()
     }
   })
 }
@@ -829,7 +888,10 @@ export async function importData(raw: unknown): Promise<{
   const debtsIn = data.debts
     .filter((d) => personIds.has(d.personId))
     .map((d) => ({ ...d, walletId: linkedWallet(d.walletId) }))
+    // A debt points at a newer one (`carriedTo`), so the newest go in first.
+    .sort((a, b) => b.id - a.id)
   const debtIds = new Set(debtsIn.map((d) => d.id))
+  for (const d of debtsIn) if (d.carriedTo != null && !debtIds.has(d.carriedTo)) d.carriedTo = null
   const paymentsIn = data.debtPayments
     .filter((p) => debtIds.has(p.debtId))
     .map((p) => ({ ...p, walletId: linkedWallet(p.walletId) }))

@@ -8,8 +8,12 @@ export const TOOLS = [
   { key: 'budget', icon: 'calendar-check' },
   { key: 'ahead', icon: 'calendar-end' },
   { key: 'meter', icon: 'flash' },
+  { key: 'samity', icon: 'piggy-bank' },
+  { key: 'hal', icon: 'book-open-variant' },
+  { key: 'gift', icon: 'gift' },
   { key: 'cash', icon: 'cash-multiple' },
   { key: 'words', icon: 'format-text' },
+  { key: 'teach', icon: 'message-text' },
 ] as const satisfies { key: string; icon: WalletIconName }[]
 
 export type ToolKey = (typeof TOOLS)[number]['key']

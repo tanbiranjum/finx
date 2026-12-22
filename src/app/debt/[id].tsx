@@ -9,10 +9,11 @@ import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Footer } from '@/components/ui/footer'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
-import { deleteDebt, deletePayment } from '@/db/repo'
+import { deleteDebt, deletePayment, setDebtDue } from '@/db/repo'
 import { debtPayments, debts, persons, wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -127,6 +128,25 @@ export default function DebtDetail() {
           {debt.note ? <Row label={t.common.note} value={debt.note} /> : null}
         </ThemedView>
 
+        {debt.carriedTo ? (
+          <Pressable onPress={() => router.push(`/debt/${debt.carriedTo}`)} style={styles.deleteBtn}>
+            <ThemedText type="small" themeColor="accent" style={{ textAlign: 'center' }}>
+              {t.debt.carried}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+
+        {debt.status === 'open' ? (
+          <DateField label={t.debt.due} value={debt.dueDate} onChange={(d) => setDebtDue(debtId, d)} optional />
+        ) : null}
+        {debt.status === 'open' && isLend ? (
+          <Button
+            variant="outline"
+            label={t.debt.remind}
+            onPress={() => router.push(`/modals/reminder?debtId=${debtId}`)}
+          />
+        ) : null}
+
         <ThemedText type="subtitle" style={styles.sectionTitle}>
           {t.debt.payments}
         </ThemedText>
@@ -138,7 +158,10 @@ export default function DebtDetail() {
           <>
             <ThemedView type="backgroundElement" style={styles.card}>
               {payments.map((p) => (
-                <Pressable key={p.id} onLongPress={() => confirmDeletePayment(p.id)} style={styles.payRow}>
+                <Pressable
+                  key={p.id}
+                  onLongPress={debt.carriedTo ? undefined : () => confirmDeletePayment(p.id)}
+                  style={styles.payRow}>
                   <View style={styles.flex}>
                     <ThemedText type="default">{f.date(p.date)}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
@@ -150,7 +173,7 @@ export default function DebtDetail() {
               ))}
             </ThemedView>
             <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-              {t.debt.paymentHint}
+              {debt.carriedTo ? null : t.debt.paymentHint}
             </ThemedText>
           </>
         )}

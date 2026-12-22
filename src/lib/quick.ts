@@ -35,6 +35,7 @@ const WORDS: [Type, string, string][] = [
   ['expense', 'travel', 'tour travel ticket ট্যুর ভ্রমণ টিকিট'],
   ['expense', 'fun', 'movie cinema game সিনেমা মুভি গেম'],
   ['expense', 'family', 'ma baba family মা বাবা পরিবার'],
+  ['expense', 'savings', 'dps samity kisti সমিতি কিস্তি ডিপিএস সঞ্চয়'],
   ['expense', 'fees', 'fee fees charge ফি চার্জ'],
   ['income', 'salary', 'salary beton বেতন'],
   ['income', 'bonus', 'bonus বোনাস'],

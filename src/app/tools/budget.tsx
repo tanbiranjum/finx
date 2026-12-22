@@ -9,6 +9,7 @@ import { setSetting } from '@/db/repo'
 import { recurring, transactions } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useSetting } from '@/hooks/use-setting'
+import { useToday } from '@/hooks/use-today'
 import { BUDGET_KEY, monthRange, safeToday, WIDGET_SAFE_KEY } from '@/lib/budget'
 import { parseMoney } from '@/lib/format'
 import { updateBalanceWidget } from '@/widgets/update'
@@ -19,12 +20,13 @@ export default function BudgetScreen() {
   const f = useFormat()
   const saved = useSetting(BUDGET_KEY)
   const onWidget = useSetting(WIDGET_SAFE_KEY) === '1'
-  const [now] = useState(() => Date.now())
+  const now = useToday()
   const { data: entries } = useLiveQuery(
     db
       .select()
       .from(transactions)
       .where(and(eq(transactions.type, 'expense'), gte(transactions.date, monthRange(now).start))),
+    [now],
   )
   const { data: rules } = useLiveQuery(db.select().from(recurring))
   const [typed, setTyped] = useState<string | null>(null)
@@ -55,7 +57,7 @@ export default function BudgetScreen() {
       ) : (
         <Hint>{t.budget.intro}</Hint>
       )}
-      <MoneyField label={t.budget.monthly} value={text} onChangeText={setTyped} autoFocus={saved === null} />
+      <MoneyField label={t.budget.monthly} value={text} onChangeText={setTyped} />
       {safe ? (
         <>
           <Card>

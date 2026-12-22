@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { Avatar } from '@/components/avatar'
+import { DueText } from '@/components/due-text'
 import { EmptyState } from '@/components/empty-state'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
@@ -31,6 +32,12 @@ export default function PeopleScreen() {
     netByPerson.set(d.personId, (netByPerson.get(d.personId) ?? 0) + sign * d.outstanding)
   }
 
+  // The earliest date each person should pay back, or be paid back.
+  const dueByPerson = new Map<number, number>()
+  for (const d of debtRows ?? [])
+    if (d.status === 'open' && d.dueDate)
+      dueByPerson.set(d.personId, Math.min(d.dueDate, dueByPerson.get(d.personId) ?? d.dueDate))
+
   const list = personRows ?? []
 
   return (
@@ -51,6 +58,7 @@ export default function PeopleScreen() {
             <View style={styles.list}>
               {list.map((p) => {
                 const net = netByPerson.get(p.id) ?? 0
+                const due = dueByPerson.get(p.id)
                 return (
                   <Pressable
                     key={p.id}
@@ -65,6 +73,7 @@ export default function PeopleScreen() {
                       <ThemedText type="small" themeColor="textSecondary">
                         {net === 0 ? t.common.settled : net > 0 ? t.common.owesYou : t.common.youOwe}
                       </ThemedText>
+                      {due ? <DueText dueDate={due} /> : null}
                     </View>
                     <Money value={net} signed={net !== 0} type="smallBold" />
                   </Pressable>

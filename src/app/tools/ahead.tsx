@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
 
 import { Card, Hero, Hint, Page, Row } from '@/components/ui/kit'
 import { db } from '@/db/client'
 import { recurring, wallets } from '@/db/schema'
 import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
+import { useToday } from '@/hooks/use-today'
 import { monthRange, upcoming } from '@/lib/budget'
 
 /** What may be left on the last day of the month, after the repeating entries still to come. */
@@ -16,7 +16,7 @@ export default function AheadScreen() {
   const f = useFormat()
   const router = useRouter()
   const categories = useCategories()
-  const [end] = useState(() => monthRange(Date.now()).end)
+  const { end } = monthRange(useToday())
   const { data: walletRows } = useLiveQuery(db.select().from(wallets))
   const { data: rules } = useLiveQuery(db.select().from(recurring).where(eq(recurring.active, 1)))
 

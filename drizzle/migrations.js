@@ -10,6 +10,7 @@ import m0005 from './0005_elite_slyde.sql';
 import m0006 from './0006_remove_orphans.sql';
 import m0007 from './0007_broken_scarecrow.sql';
 import m0008 from './0008_motionless_chronomancer.sql';
+import m0009 from './0009_lowly_firebrand.sql';
 
   export default {
     journal,
@@ -22,7 +23,8 @@ m0004,
 m0005,
 m0006,
 m0007,
-m0008
+m0008,
+m0009
     }
   }
   

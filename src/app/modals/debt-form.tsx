@@ -7,6 +7,7 @@ import { Avatar } from '@/components/avatar'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
 import { TextInput } from '@/components/ui/text-input'
@@ -36,6 +37,7 @@ export default function DebtForm() {
   const [personId, setPersonId] = useState<number | null>(params.personId ? Number(params.personId) : null)
   const [walletId, setWalletId] = useState<number | null>(null)
   const [note, setNote] = useState('')
+  const [dueDate, setDueDate] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
 
   const lockedPersonId = params.personId ? Number(params.personId) : null
@@ -48,7 +50,14 @@ export default function DebtForm() {
   const save = async () => {
     if (!canSave || effPerson === null) return
     setSaving(true)
-    await createDebt({ personId: effPerson, walletId: effWallet, type, amount: minor, note: note.trim() || undefined })
+    await createDebt({
+      personId: effPerson,
+      walletId: effWallet,
+      type,
+      amount: minor,
+      note: note.trim() || undefined,
+      dueDate,
+    })
     router.back()
   }
 
@@ -163,6 +172,8 @@ export default function DebtForm() {
             </Pressable>
           ))}
         </View>
+
+        <DateField label={t.debt.due} value={dueDate} onChange={setDueDate} optional />
 
         <ThemedText type="small" themeColor="textSecondary">
           {t.common.noteOptional}
