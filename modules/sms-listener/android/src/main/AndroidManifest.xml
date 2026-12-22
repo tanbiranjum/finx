@@ -16,6 +16,15 @@
       android:name="expo.modules.smslistener.SmsHeadlessTaskService"
       android:exported="false" />
 
+    <!-- Goes before Expo's own receiver (priority -1) to catch replies typed in a notification. -->
+    <receiver
+      android:name="expo.modules.smslistener.ReplyReceiver"
+      android:exported="false">
+      <intent-filter android:priority="1">
+        <action android:name="expo.modules.notifications.NOTIFICATION_EVENT" />
+      </intent-filter>
+    </receiver>
+
     <activity
       android:name="expo.modules.smslistener.ShortcutActivity"
       android:exported="false"

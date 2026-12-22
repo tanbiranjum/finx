@@ -5,7 +5,7 @@
 export type FieldSpec = {
   /** `amount` and `date` go to their own columns, everything else to `data`. */
   key: string
-  type: 'text' | 'money' | 'number' | 'decimal' | 'date' | 'month' | 'choice' | 'wallet' | 'member'
+  type: 'text' | 'money' | 'number' | 'decimal' | 'date' | 'month' | 'choice' | 'wallet' | 'member' | 'photo'
   optional?: boolean
   /** For `choice`: the values. Their labels are in `t.forms.options`. */
   options?: string[]
@@ -108,6 +108,15 @@ export const RECORD_FORMS = {
       { key: 'unit', type: 'choice', options: ['kg', 'piece', 'litre', 'hali', 'dozen'] },
       amount,
       date,
+    ],
+  },
+  warranty: {
+    fields: [
+      name,
+      date,
+      { key: 'months', type: 'number' },
+      { key: 'photo', type: 'photo', optional: true },
+      { key: 'shop', type: 'text', optional: true },
     ],
   },
   gold: {

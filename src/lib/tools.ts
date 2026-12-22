@@ -23,6 +23,7 @@ export const TOOLS = [
   { key: 'cow', icon: 'cow', group: 'people' },
   { key: 'rent', icon: 'home-city', group: 'people' },
   { key: 'abroad', icon: 'airplane-landing', group: 'people' },
+  { key: 'warranty', icon: 'shield-check', group: 'helpers' },
   { key: 'cash', icon: 'cash-multiple', group: 'helpers' },
   { key: 'words', icon: 'format-text', group: 'helpers' },
   { key: 'teach', icon: 'message-text', group: 'helpers' },

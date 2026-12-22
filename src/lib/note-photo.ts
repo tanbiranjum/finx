@@ -20,9 +20,10 @@ export async function addNotePhotos(from: 'camera' | 'library'): Promise<string[
   return paths
 }
 
-/** Paths can come from a restored backup, so only files in the notes folder are ever deleted. */
+/** Paths can come from a restored backup, so only files in these folders are ever deleted. */
 export async function deleteNotePhotos(paths: string[]) {
   for (const path of paths) {
-    if (/^notes\/[\w-]+\.\w+$/.test(path)) await FileSystem.deleteAsync(resolveReceipt(path), { idempotent: true })
+    if (/^(notes|warranty)\/[\w-]+\.\w+$/.test(path))
+      await FileSystem.deleteAsync(resolveReceipt(path), { idempotent: true })
   }
 }

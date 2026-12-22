@@ -139,6 +139,17 @@ export async function addTransaction(input: TransactionInput) {
   return db.transaction((tx) => postTransaction(tx, input))
 }
 
+/** Save the entries of one typed reply and the words left over as a note: all of it, or nothing. */
+export async function addReply(entries: TransactionInput[], note: string) {
+  db.transaction((tx) => {
+    for (const e of entries) postTransaction(tx, e)
+    if (note)
+      tx.insert(records)
+        .values({ kind: 'note', amount: 0, date: now(), data: { text: note }, createdAt: now() })
+        .run()
+  })
+}
+
 /**
  * Add an entry from a bank SMS and remember the balance the bank stated.
  * It is not known for every message whether the fee is inside the amount, so the

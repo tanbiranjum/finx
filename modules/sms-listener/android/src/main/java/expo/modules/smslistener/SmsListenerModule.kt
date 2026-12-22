@@ -1,10 +1,13 @@
 package expo.modules.smslistener
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.provider.Telephony
 import android.util.Base64
 import expo.modules.kotlin.modules.Module
@@ -30,6 +33,29 @@ class SmsListenerModule : Module() {
     OnDestroy { unregisterReceiver() }
 
     Function("finishSms") { startId: Int -> SmsHeadlessTaskService.finish(startId) }
+
+    Function("canRingOnTime") {
+      val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
+    }
+
+    // Opens the phone's own page for "Alarms & reminders". It exists since Android 12.
+    Function("askToRingOnTime") {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.startActivity(
+          Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+      }
+    }
+
+    AsyncFunction("writeZip") { to: Uri, text: String, photos: List<String>, key: String? ->
+      PhotoZip.write(context, to, text, photos, key)
+    }
+
+    AsyncFunction("readZipText") { from: Uri -> PhotoZip.readText(context, from) }
+
+    AsyncFunction("restoreZipPhotos") { from: Uri, key: String? -> PhotoZip.restore(context, from, key) }
 
     AsyncFunction("pbkdf2") { password: String, salt: String, rounds: Int ->
       pbkdf2(password, Base64.decode(salt, Base64.DEFAULT), rounds)

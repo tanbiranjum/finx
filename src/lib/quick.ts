@@ -6,11 +6,11 @@ export type Quick = { amount: number; note: string; type: Type; category: string
 /** Everyday words for each category, in English, Bangla typed in English letters, and Bangla. */
 const WORDS: [Type, string, string][] = [
   // Pay for helpers is spending, although "salary" alone is income.
-  ['expense', 'other', 'bua buar maid driver darwan বুয়া ড্রাইভার দারোয়ান'],
+  ['expense', 'other', 'bua buar maid driver darwan kajer বুয়া কাজের ড্রাইভার দারোয়ান'],
   [
     'expense',
     'food',
-    'tea cha coffee kofi breakfast nasta lunch dinner khabar biryani biriyani burger pizza snacks singara restaurant hotel চা কফি নাস্তা নাশতা খাবার বিরিয়ানি সিঙ্গারা সিঙাড়া বার্গার ভাত দুপুরের রাতের',
+    'tea cha coffee kofi breakfast nasta lunch dinner khabar biryani biriyani burger pizza snacks biscuit singara restaurant hotel চা কফি নাস্তা নাশতা খাবার বিরিয়ানি বিস্কুট সিঙ্গারা সিঙাড়া বার্গার ভাত দুপুরের রাতের',
   ],
   [
     'expense',
@@ -43,7 +43,7 @@ const WORDS: [Type, string, string][] = [
   ['income', 'refund', 'refund রিফান্ড'],
   ['income', 'remittance', 'remittance রেমিট্যান্স প্রবাসী'],
   ['income', 'pension', 'pension পেনশন'],
-  ['income', 'other', 'received got pelam peyechi income পেলাম পেয়েছি আয়'],
+  ['income', 'other', 'received got pelam peyechi pailam paisi paichi income পেলাম পেয়েছি পাইলাম পাইছি পাইসি আয়'],
 ]
 const nfc = (s: string) => s.normalize('NFC').toLowerCase()
 const WORD_MAP = new Map(
@@ -65,7 +65,7 @@ const UNITS: [RegExp, number][] = [
 const NUMBER =
   /(৳|\btk\.?|টাকা)?\s*(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(k|hajar|hazar|sho|shoto|lakhs?|lacs?|crores?|koti|হাজার|শো|শত|শ|লাখ|লক্ষ|কোটি)(?![a-z\u0980-\u09ff]))?(?:\s*(৳|\/[-=]|tk\b\.?|taka\b|টাকা(?:র|\u09af\u09bc)?))?/gi
 const NOT_MONEY =
-  /^(?:[a-z\d]|\s*(?:kgs?|gm|grams?|litres?|liters?|pcs|pieces?|dozen|কেজি|গ্রাম|লিটার|টা|টি|পিস|ডজন|হালি|জন)(?![a-z\u0980-\u09ff]))/i
+  /^(?:[a-z\d]|\s*(?:kgs?|gm|grams?|litres?|liters?|pcs|pieces?|dozen|hali|ta|ti|tay|jon|cups?|packets?|plates?|pm|tarikhe?|ghonta|hours?|minutes?|km|number|কেজি|গ্রাম|লিটার|টা|টি|টা\u09af\u09bc|টার|পিস|ডজন|হালি|জন|কাপ|প্যাকেট|প্লেট|তারিখে?|ঘণ্টা|মিনিট|নম্বর)(?![a-z\u0980-\u09ff]))/i
 
 type Found = { start: number; end: number; value: number; unit: number; money: boolean }
 
@@ -75,7 +75,7 @@ function amountsIn(text: string): Found[] {
   for (const m of text.matchAll(NUMBER)) {
     const start = m.index
     const end = start + m[0].length
-    if (/^0\d{9,}$/.test(m[2]) || NOT_MONEY.test(text.slice(end))) continue
+    if (/^(?:0|880)\d{9,}$/.test(m[2]) || NOT_MONEY.test(text.slice(end))) continue
     const unit = UNITS.find(([re]) => re.test(m[3] ?? ''))?.[1] ?? 1
     const value = Number(m[2].replace(/,/g, '')) * unit
     const money = Boolean(m[1] || m[4])
@@ -101,7 +101,7 @@ function lookUp(word: string) {
   }
 }
 
-const wordsOf = (text: string) => nfc(text).split(/[\s,.;:!?()/-]+/)
+const wordsOf = (text: string) => nfc(text).split(/[\s,.;:!?()/।-]+/)
 
 /** The category a text stands for, or null. The first known word decides, unless money was received. */
 export function guessCategory(text: string): { type: Type; category: string } | null {
@@ -136,9 +136,95 @@ export function parseQuick(input: string, plain = false): Quick {
   const m = plain ? undefined : (numbers.find((n) => n.money) ?? numbers.at(-1))
   // Cut from the original, so other digits keep the script the person typed.
   const rest = m ? `${input.slice(0, m.start)} ${input.slice(m.end)}` : input
-  const note = rest.replace(/\s+/g, ' ').trim()
+  const note = rest
+    .replace(/\s+/g, ' ')
+    .replace(/[\s=:-]+$/, '')
+    .trim()
   const guess = guessCategory(note) ?? { type: 'expense', category: 'other' }
   return { amount: m ? Math.round(m.value * 100) : 0, note, ...guess }
+}
+
+/** Between two things: a new line, "ar", or a comma. The comma inside 1,200 stays. */
+const BETWEEN = /[\n;।]|,(?!(?:\d\d,)*\d{3}(?!\d))|(?<!\d),|(?<=\d[^\n,;।]*)\s+(?:ar|and|আর|এবং)\s+/i
+const setOf = (words: string) => new Set(nfc(words).split(' '))
+const NO = setOf('na nah nai nei no none nope nothing not hoyni hoini hoy ni না নাই নেই নি হয়নি')
+/** Words that may stand around a "no", as in "kono khoroch hoyni". */
+const AROUND_NO = setOf(
+  'aj ajke ar kichu kichui kono khoroch khoros i did spend spent anything today আজ আজকে আর কিছু কিছুই কোনো কোন খরচ হয়',
+)
+
+// ponytail: word lists, not real language. A new unclear word costs one wrong entry, which the answer shows.
+/** A plan, a loan, or money that only changed place: not spent today. */
+const NOT_SPENT = setOf(
+  'dhar udhar karz loan ferot atm cashout tullam joma dibo debo dite hobe lagbe pabo pabe per proti ধার উধার কর্জ লোন ঋণ ফেরত এটিএম ক্যাশআউট তুললাম জমা দিব দিবো দেব দেবো দিতে হবে লাগবে পাব পাবো পাবে প্রতি',
+)
+/** Someone gave, or it came from someone. That is income, unless it is a shop. */
+const FROM = setOf(
+  'dil dilo dise diyeche pathalo pathaise pathaiche pathiyeche theke দিল দিলো দিয়েছে দিছে দিসে পাঠালো পাঠাইছে পাঠাইসে পাঠিয়েছে থেকে',
+)
+const RECEIVED = setOf(WORDS.at(-1)?.[2] ?? '')
+const MY = setOf('amar masher ei আমার মাসের এই')
+const TOTAL = setOf('mot total shob sob মোট সর্বমোট সব')
+const LETTER = /[a-z\u0980-\u09ff]/i
+const EACH = /\d\s*(?:৳|\/[-=]|tk\.?|taka|টাকা)?\s*(?:kore|each|করে)(?![a-z\u0980-\u09ff])/i
+/** "cha 20,100 rickshaw" is 20 and 100, or 20,100. Only the thousands in "1,20,000 pelam" are sure. */
+const TWO_OR_ONE = /[a-z\u0980-\u09ff]\s*৳?\s*\d{1,3}(?:,\d\d)*,(?!000)\d{3}\s*(?!tk|taka|টাকা)[a-z\u0980-\u09ff]/i
+
+const has = (text: string, set: Set<string>) => wordsOf(text).some((w) => set.has(w))
+
+/** Whether these words can be saved without a person looking at it first. */
+function isClear(text: string): boolean {
+  if (EACH.test(text) || TWO_OR_ONE.test(text) || has(text, NOT_SPENT)) return false
+  return !has(text, FROM) || has(text, RECEIVED)
+}
+
+/** "beton 30000" is my salary. With other words, "Karim er beton 3000", it may be one I paid. */
+function isMine({ type, note }: Quick): boolean {
+  if (type === 'expense' || has(note, RECEIVED)) return true
+  return wordsOf(note).every((w) => !w || MY.has(w) || lookUp(w)?.type === 'income')
+}
+
+/** "cha 20 rickshaw 60" as two parts, when each has its own known words. Otherwise null. */
+function byKnownWords(text: string, found: Found[]): string[] | null {
+  const parts = found.map((m, i) => text.slice(found[i - 1]?.end ?? 0, m.end).trim())
+  const tail = text.slice(found.at(-1)?.end).trim()
+  const allMoney = found.every((m) => m.money)
+  return !tail && parts.every((p) => allMoney || guessCategory(parseQuick(p).note)) ? parts : null
+}
+
+/**
+ * Everything in a reply such as "cha 20, rickshaw 60". A part where it is not clear which number is the money
+ * is never guessed: it comes back in `rest`, as typed.
+ */
+export function parseMany(input: string): { entries: Quick[]; rest: string[] } {
+  const entries: Quick[] = []
+  const rest: string[] = []
+  // Digits are one character in both scripts, so places in the plain text fit the typed one.
+  const plain = asciiDigits(input.normalize('NFC'))
+  const words = wordsOf(plain).filter(Boolean)
+  if (words.every((w) => NO.has(w) || AROUND_NO.has(w)) && (!words.length || has(plain, NO))) return { entries, rest }
+  const totals: string[] = []
+  for (const part of plain.split(BETWEEN)) {
+    const text = part.trim()
+    if (!text) continue
+    const found = amountsIn(text)
+    // "2 cha 40": a number in front is how many.
+    const counted =
+      found.length === 2 &&
+      found[0].start === 0 &&
+      found[1].end === text.length &&
+      LETTER.test(text.slice(found[0].end, found[1].start))
+    const parts = found.length > 1 && !counted ? byKnownWords(text, found) : null
+    const read = (parts ?? (found.length === 1 || counted ? [text] : [])).map((p) => parseQuick(p))
+    if (!read.length || !isClear(text) || !read.every(isMine)) rest.push(text)
+    else if (has(text, TOTAL)) totals.push(text)
+    else entries.push(...read)
+  }
+  // "cha 20, bus 30, mot 50": the total is already counted. Alone it is the entry.
+  if (entries.length || totals.length > 1) rest.push(...totals)
+  else entries.push(...totals.map((p) => parseQuick(p)))
+  // "0 taka" is not an entry.
+  return { entries: entries.filter((e) => e.amount > 0), rest }
 }
 
 const PRICE_UNITS: [RegExp, string][] = [

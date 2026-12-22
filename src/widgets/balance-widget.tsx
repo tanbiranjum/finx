@@ -14,6 +14,7 @@ const ICON_FONT = 'MaterialCommunityIcons'
 const TEXT_FONT = 'HindSiliguri-Medium'
 const BOLD_FONT = 'HindSiliguri-Bold'
 const ARROW_IN = String.fromCodePoint(0xf0042) // arrow-bottom-left
+const PLUS = String.fromCodePoint(0xf0415)
 const ARROW_OUT = String.fromCodePoint(0xf005c) // arrow-top-right
 
 export type BalanceWidgetData = {
@@ -24,7 +25,7 @@ export type BalanceWidgetData = {
   prefs: Preferences
 }
 
-type Palette = { background: `#${string}`; hero: `#${string}`; heroText: `#${string}`; heroAccent: `#${string}` }
+type Palette = { hero: `#${string}`; heroText: `#${string}`; heroAccent: `#${string}` }
 
 /** A circular badge with a MaterialCommunityIcons arrow, mirroring the app card. */
 function StatIcon({ icon, colors }: { icon: string; colors: Palette }) {
@@ -35,11 +36,11 @@ function StatIcon({ icon, colors }: { icon: string; colors: Palette }) {
         height: 34,
         width: 34,
         borderRadius: 17,
-        backgroundColor: colors.background,
+        backgroundColor: colors.heroText,
         justifyContent: 'center',
         alignItems: 'center',
       }}>
-      <IconWidget icon={icon} font={ICON_FONT} size={18} style={{ color: colors.heroText }} />
+      <IconWidget icon={icon} font={ICON_FONT} size={18} style={{ color: colors.hero }} />
     </FlexWidget>
   )
 }
@@ -80,15 +81,40 @@ function BalanceWidget({ total, safe, income, spend, prefs, mode }: BalanceWidge
         borderRadius: 24,
         padding: 16,
       }}>
-      <TextWidget
-        text={safe === null ? t.home.totalBalance : safe < 0 ? t.budget.over : t.budget.safe}
-        style={{ fontSize: 13, fontFamily: TEXT_FONT, color: colors.heroAccent }}
-      />
-      <TextWidget
-        text={money(safe === null ? total : Math.abs(safe))}
-        maxLines={1}
-        style={{ fontSize: 30, fontFamily: BOLD_FONT, fontWeight: '700', color: colors.heroText }}
-      />
+      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
+        <FlexWidget style={{ flexDirection: 'column', flex: 1 }}>
+          <TextWidget
+            text={safe === null ? t.home.totalBalance : safe < 0 ? t.budget.over : t.budget.safe}
+            style={{ fontSize: 13, fontFamily: TEXT_FONT, color: colors.heroAccent }}
+          />
+          <TextWidget
+            text={money(safe === null ? total : Math.abs(safe))}
+            maxLines={1}
+            style={{ fontSize: 28, fontFamily: BOLD_FONT, fontWeight: '700', color: colors.heroText }}
+          />
+        </FlexWidget>
+        {/* This app's own link: another FinX on the phone also opens finx:// */}
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{
+            uri: `com.tanbiranjum.finx:///modals/${prefs.simple ? 'amma-entry?type=expense' : 'transaction-form'}`,
+          }}
+          accessibilityLabel={t.widget.addLabel}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            height: 48,
+            paddingHorizontal: 14,
+            borderRadius: 24,
+            backgroundColor: colors.heroText,
+          }}>
+          <IconWidget icon={PLUS} font={ICON_FONT} size={20} style={{ color: colors.hero }} />
+          <TextWidget
+            text={t.widget.add}
+            style={{ fontSize: 14, fontFamily: BOLD_FONT, fontWeight: '700', color: colors.hero, marginLeft: 4 }}
+          />
+        </FlexWidget>
+      </FlexWidget>
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', marginTop: 8 }}>
         <Stat icon={ARROW_IN} label={t.common.income} value={money(income)} colors={colors} />
         <Stat icon={ARROW_OUT} label={t.common.spent} value={money(spend)} colors={colors} />

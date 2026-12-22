@@ -17,15 +17,18 @@ import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { SwitchRow } from '@/components/ui/kit'
 import { Press } from '@/components/ui/press'
+import { TimeField } from '@/components/ui/time-field'
 import { Colors, type Look, Spacing, type Theme } from '@/constants/theme'
 import { db } from '@/db/client'
 import { type ResetSelection, resetData, setSetting } from '@/db/repo'
 import { settings } from '@/db/schema'
+import { useAllowReminders } from '@/hooks/use-allow-reminders'
 import { useFormat, usePreferences, useT } from '@/hooks/use-preferences'
 import { useScheme, useTheme } from '@/hooks/use-theme'
 import { FAKE_SMS_KEY } from '@/lib/fake-sms'
 import { CURRENCIES } from '@/lib/format'
 import { type Mode, PREF_KEYS } from '@/lib/preferences'
+import { EVENING_DEFAULT, EVENING_KEY } from '@/lib/reminders'
 
 type ResetKey = keyof ResetSelection
 const RESET_KEYS: ResetKey[] = ['transactions', 'wallets', 'people', 'debts']
@@ -80,6 +83,7 @@ export default function SettingsScreen() {
   const confirm = useConfirm()
   const { currency, lang, look, mode } = usePreferences()
   const scheme = useScheme()
+  const allowReminders = useAllowReminders()
   const { pinSet, biometricEnabled, biometricAvailable, enableBiometric, removePin } = useAuth()
   const [resetOpen, setResetOpen] = useState(false)
   const [sel, setSel] = useState<ResetSelection>({})
@@ -88,11 +92,12 @@ export default function SettingsScreen() {
     db
       .select()
       .from(settings)
-      .where(inArray(settings.key, [SMS_IMPORT_KEY, FAKE_SMS_KEY])),
+      .where(inArray(settings.key, [SMS_IMPORT_KEY, FAKE_SMS_KEY, EVENING_KEY])),
   )
   const isOn = (key: string) => smsRows?.some((s) => s.key === key && s.value === '1') ?? false
   const smsImport = isOn(SMS_IMPORT_KEY)
   const fakeSms = isOn(FAKE_SMS_KEY)
+  const evening = smsRows?.find((s) => s.key === EVENING_KEY)?.value
 
   const selectedCount = Object.values(sel).filter(Boolean).length
 
@@ -123,6 +128,11 @@ export default function SettingsScreen() {
     })
     if (!ok) return
     await removePin()
+  }
+
+  const toggleEvening = async (on: boolean) => {
+    if (on && !(await allowReminders())) return
+    await setSetting(EVENING_KEY, on ? String(EVENING_DEFAULT) : '')
   }
 
   const toggleFakeSms = async (on: boolean) => {
@@ -273,6 +283,10 @@ export default function SettingsScreen() {
                 onChange={(on) => setSetting(SMS_IMPORT_KEY, on ? '1' : '0')}
               />
               <SwitchRow title={t.fakeSms.label} subtitle={t.fakeSms.hint} value={fakeSms} onChange={toggleFakeSms} />
+              <SwitchRow title={t.evening.label} subtitle={t.evening.hint} value={!!evening} onChange={toggleEvening} />
+              {evening ? (
+                <TimeField value={Number(evening)} onChange={(m) => setSetting(EVENING_KEY, String(m))} />
+              ) : null}
             </ThemedView>
           ) : null}
 

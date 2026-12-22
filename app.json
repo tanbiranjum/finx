@@ -18,7 +18,15 @@
       "permissions": [
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",
-        "android.permission.RECEIVE_SMS"
+        "android.permission.RECEIVE_SMS",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [{ "scheme": "com.tanbiranjum.finx" }],
+          "category": ["DEFAULT"]
+        }
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -67,7 +75,16 @@
           "contactsPermission": "Allow FinX to access contacts to fill a person's phone number."
         }
       ],
-      "expo-sharing",
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["text/plain", "image/*"],
+            "multipleShareMimeTypes": ["image/*"]
+          }
+        }
+      ],
       [
         "expo-font",
         {

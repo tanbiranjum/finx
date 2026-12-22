@@ -8,10 +8,12 @@ export type NoteData = {
   title?: string
   /** The styled text, only when it has styling. */
   html?: string
-  /** Paths from `resolveReceipt`, not in backups. */
+  /** Paths from `resolveReceipt`. */
   photos?: string[]
   color?: Tint
   pinned?: boolean
+  /** When the phone reminds about it. */
+  remindAt?: number
 }
 
 export type NoteLine = { text: string; mark?: 'todo' | 'done' | 'bullet' | 'number'; heading?: boolean }
@@ -84,6 +86,7 @@ export function noteData(input: Omit<NoteData, 'text' | 'html'> & { html: string
     ...(input.photos?.length && { photos: input.photos }),
     ...(input.color && { color: input.color }),
     ...(input.pinned && { pinned: true }),
+    ...(input.remindAt && { remindAt: input.remindAt }),
   }
 }
 

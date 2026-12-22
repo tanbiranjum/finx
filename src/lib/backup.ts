@@ -8,6 +8,7 @@ import { type BackupData, exportData, getSetting, importData, setSetting } from 
 import { strings } from '@/i18n'
 import { type BackupKey, LOCKED_KEY, loadBackupKey, lockText, MissingKeyError, saveBackupKey } from '@/lib/backup-lock'
 import { loadPreferences } from '@/lib/preferences'
+import SmsListener from '../../modules/sms-listener'
 
 const { StorageAccessFramework: SAF } = FileSystem
 
@@ -18,26 +19,44 @@ export const BACKUP_KEYS = {
   autoError: 'auto_backup_error',
 } as const
 
+/** Settings key: whether this phone was asked for exact alarms. Another phone has to be asked again. */
+export const ALARM_ASKED_KEY = 'exact_alarm_asked'
+
 const WEEK = 7 * 24 * 60 * 60 * 1000
 const KEEP = 4
+/** Every photo the data points to. Read from the text, so a new tool with photos is included by itself. */
+export const photosIn = (json: string) => [
+  ...new Set(json.match(/\b(?:notes|receipts|warranty|avatars)\/[\w-]+\.\w+/g) ?? []),
+]
+
 /** Only files FinX made by itself. " (1)" is added by Android when a name is taken. */
-const AUTO_FILE = /^finx-auto-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}( \(\d+\))?\.json$/
+const AUTO_FILE = /^finx-auto-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}( \(\d+\))?\.(json|zip)$/
 
 export type ExportResult = { method: 'saved' | 'shared'; name: string }
 
-/** File name and contents, locked when a backup password is set. */
-async function backupFile(prefix: string, data: BackupData): Promise<{ name: string; text: string }> {
+type BackupFile = { name: string; type: string; write: (uri: string) => Promise<void> }
+
+/** A file with all data, locked when a backup password is set. With photos it is a zip, otherwise plain JSON. */
+async function backupFile(prefix: string, data: BackupData): Promise<BackupFile> {
   const key = await loadBackupKey()
   const json = JSON.stringify(data, null, 2)
   const iso = new Date(data.exportedAt).toISOString()
   const stamp = `${iso.slice(0, 10)}_${iso.slice(11, 19).replace(/:/g, '-')}`
-  return { name: `${prefix}-${stamp}.json`, text: key ? await lockText(json, key) : json }
+  const text = key ? await lockText(json, key) : json
+  const photos = photosIn(json)
+  if (SmsListener && Platform.OS === 'android' && photos.length) {
+    const native = SmsListener
+    const write = (uri: string) => native.writeZip(uri, text, photos, key?.key ?? null)
+    return { name: `${prefix}-${stamp}.zip`, type: 'application/zip', write }
+  }
+  const write = (uri: string) => FileSystem.writeAsStringAsync(uri, text)
+  return { name: `${prefix}-${stamp}.json`, type: 'application/json', write }
 }
 
-async function writeToFolder(dir: string, name: string, text: string): Promise<string> {
-  const uri = await SAF.createFileAsync(dir, name, 'application/json')
+async function writeToFolder(dir: string, { name, type, write }: BackupFile): Promise<string> {
+  const uri = await SAF.createFileAsync(dir, name, type)
   try {
-    await FileSystem.writeAsStringAsync(uri, text)
+    await write(uri)
     return uri
   } catch (error) {
     await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}) // no half-written files
@@ -56,43 +75,42 @@ export async function pickBackupFolder(): Promise<boolean> {
 }
 
 /**
- * Save all data as a JSON backup.
+ * Save all data as a backup.
  * - Android: into a folder the user picks once, remembered.
  * - iOS / web, or if no folder is picked: share sheet.
  */
 export async function exportBackupFile(): Promise<ExportResult> {
-  const { name, text } = await backupFile('finx-backup', await exportData())
+  const file = await backupFile('finx-backup', await exportData())
 
   if (Platform.OS === 'android') {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!(await getSetting(BACKUP_KEYS.dir)) && !(await pickBackupFolder())) break
       try {
-        await writeToFolder((await getSetting(BACKUP_KEYS.dir)) ?? '', name, text)
-        return { method: 'saved', name }
+        await writeToFolder((await getSetting(BACKUP_KEYS.dir)) ?? '', file)
+        return { method: 'saved', name: file.name }
       } catch {
         await setSetting(BACKUP_KEYS.dir, '') // stale permission: clear and ask again
       }
     }
   }
-  return share(name, text)
+  return share(file)
 }
 
 /** Send a backup through the phone's share sheet. */
 export async function shareBackupFile(): Promise<ExportResult> {
-  const { name, text } = await backupFile('finx-backup', await exportData())
-  return share(name, text)
+  return share(await backupFile('finx-backup', await exportData()))
 }
 
-async function share(name: string, text: string): Promise<ExportResult> {
+async function share({ name, type, write }: BackupFile): Promise<ExportResult> {
   const file = new File(FileSystem.cacheDirectory + name)
   if (file.exists) file.delete()
   file.create()
-  file.write(text)
+  await write(file.uri)
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(file.uri, {
-      mimeType: 'application/json',
+      mimeType: type,
       dialogTitle: strings(loadPreferences().lang).backup.send,
-      UTI: 'public.json',
+      UTI: type === 'application/zip' ? 'public.zip-archive' : 'public.json',
     })
   }
   return { method: 'shared', name }
@@ -117,25 +135,28 @@ export function oldAutoFiles(uris: string[], justMade: string): string[] {
 
 let running: Promise<void> | null = null
 
-/** Make the weekly backup if it is due. Never opens a picker; problems are shown in Settings. */
-export function runAutoBackup({ force = false } = {}): Promise<void> {
-  running ??= autoBackup(force).finally(() => {
+/**
+ * Make the weekly backup if it is due. Never opens a picker; problems are shown in Settings.
+ * `photos: false` is for an SMS: Android gives that 30 seconds, and a big file could be cut off.
+ */
+export function runAutoBackup({ force = false, photos = true } = {}): Promise<void> {
+  running ??= autoBackup(force, photos).finally(() => {
     running = null
   })
   return running
 }
 
-async function autoBackup(force: boolean): Promise<void> {
+async function autoBackup(force: boolean, photos: boolean): Promise<void> {
   if (Platform.OS !== 'android' || (await getSetting(BACKUP_KEYS.auto)) !== '1') return
   if (!force && !backupDue(Number(await getSetting(BACKUP_KEYS.autoAt)))) return
   const data = await exportData()
   if (!data.wallets.length) return // an empty app must not push out good backups
+  if (!photos && photosIn(JSON.stringify(data)).length) return // when the app is opened next
 
   try {
     const dir = await getSetting(BACKUP_KEYS.dir)
     if (!dir) throw new Error('No folder')
-    const { name, text } = await backupFile('finx-auto', data)
-    const made = await writeToFolder(dir, name, text)
+    const made = await writeToFolder(dir, await backupFile('finx-auto', data))
     await setSetting(BACKUP_KEYS.autoAt, String(data.exportedAt))
     await setSetting(BACKUP_KEYS.autoError, '')
     try {
@@ -148,18 +169,31 @@ async function autoBackup(force: boolean): Promise<void> {
   }
 }
 
-/** Pick a JSON backup and return its parsed contents (null if cancelled). */
+/** The picked file, kept until its photos are restored. The person may first have to type the password. */
+let photoFile: string | null = null
+
+async function dropPhotoFile() {
+  if (photoFile) await FileSystem.deleteAsync(photoFile, { idempotent: true }).catch(() => {})
+  photoFile = null
+}
+
+/** Pick a backup and return its parsed contents (null if cancelled). */
 export async function pickBackupFile(): Promise<unknown | null> {
   // Read a cached copy: the reader only accepts file:// and the phone's own
   // storage, so a file picked from Drive or Downloads would fail directly.
   const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true })
   if (res.canceled || !res.assets?.[0]) return null
 
-  const { uri } = res.assets[0]
+  await dropPhotoFile()
+  photoFile = res.assets[0].uri // only the copy
   try {
-    return JSON.parse(await FileSystem.readAsStringAsync(uri))
-  } finally {
-    await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}) // only the copy
+    const zipped = Platform.OS === 'android' ? await SmsListener?.readZipText(photoFile) : null
+    const data = JSON.parse(zipped ?? (await FileSystem.readAsStringAsync(photoFile)))
+    if (!zipped) await dropPhotoFile()
+    return data
+  } catch (error) {
+    await dropPhotoFile()
+    throw error
   }
 }
 
@@ -171,12 +205,25 @@ export async function pickBackupFile(): Promise<unknown | null> {
 export async function restoreBackup(raw: unknown, key?: BackupKey) {
   const keep = [BACKUP_KEYS.dir, BACKUP_KEYS.auto]
   const before = await Promise.all(keep.map(getSetting))
+  const asked = await getSetting(ALARM_ASKED_KEY)
   const saved = await loadBackupKey().catch(() => null)
   const wasLocked = saved !== null || (await getSetting(LOCKED_KEY)) === '1'
 
   const counts = await importData(raw)
+  // The data is in. A photo that cannot be read must not undo that, so it is only counted.
+  let lostPhotos = 0
+  if (photoFile && SmsListener) {
+    lostPhotos = await SmsListener.restoreZipPhotos(photoFile, key?.key ?? null).catch(() => 1)
+    await dropPhotoFile()
+  }
+  // Also those that were already gone when the backup was made, or a file without photos.
+  let missing = 0
+  for (const path of photosIn(JSON.stringify(raw)))
+    if (!(await FileSystem.getInfoAsync(FileSystem.documentDirectory + path)).exists) missing++
+  lostPhotos = Math.max(lostPhotos, missing)
 
   for (const [i, k] of keep.entries()) if (before[i]) await setSetting(k, before[i])
+  await setSetting(ALARM_ASKED_KEY, asked ?? '')
   await setSetting(BACKUP_KEYS.autoAt, '0') // back up the restored data soon
   await setSetting(BACKUP_KEYS.autoError, '')
   // Set the flag first: if the key is missing or cannot be saved, backups stop
@@ -184,5 +231,5 @@ export async function restoreBackup(raw: unknown, key?: BackupKey) {
   if (wasLocked || key) await setSetting(LOCKED_KEY, '1')
   if (!saved && key) await saveBackupKey(key).catch(() => {}) // the password this file was locked with
   await runAutoBackup()
-  return counts
+  return { ...counts, lostPhotos }
 }

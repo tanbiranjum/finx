@@ -86,6 +86,7 @@ const pictures: Partial<Record<WalletIconName, ImageProps['source']>> = {
   gold: require('../../../assets/pictures/crown.webp'),
   sprout: require('../../../assets/pictures/seedling.webp'),
   tools: require('../../../assets/pictures/hammer-and-wrench.webp'),
+  'shield-check': require('../../../assets/pictures/shield.webp'),
   broom: require('../../../assets/pictures/broom.webp'),
   store: require('../../../assets/pictures/convenience-store.webp'),
   'account-tie': require('../../../assets/pictures/office-worker.webp'),

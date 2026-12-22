@@ -30,6 +30,12 @@ is your business.
 - **Locked and private** — Open the app with a 4-digit PIN, or your fingerprint /
   face. Forgot your PIN? Unlock with your fingerprint and set a new one — your
   data is never wiped.
+- **Reminders on notes** — "Pay the rent tomorrow at 10", and your phone tells you.
+- **One question in the evening** — "Did you spend anything today?" Answer inside
+  the notification: "tea 20, rickshaw 60".
+- **Share to FinX** — Send a photo or a bKash message from another app, and keep it
+  as a note or an entry.
+- **Warranty box** — Keep the receipt photo, and get a reminder before it ends.
 - **Backup & restore** — Save all your data to a single file, and load it back
   any time. Great for moving to a new phone.
 

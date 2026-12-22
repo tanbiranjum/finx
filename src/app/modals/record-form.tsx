@@ -9,6 +9,7 @@ import { LastPrice } from '@/components/last-price'
 import { DateField } from '@/components/ui/date-field'
 import { Chips, DeleteLink, Field, Hint, Label, MoneyField, Page } from '@/components/ui/kit'
 import { MonthPicker } from '@/components/ui/month-picker'
+import { PhotoField } from '@/components/ui/photo-field'
 import { db } from '@/db/client'
 import { addRecord, deleteRecord, finishNote, renameMember, updateRecord, updateTransaction } from '@/db/repo'
 import { records, type ToolRecord, wallets } from '@/db/schema'
@@ -16,6 +17,7 @@ import { useFormat, useT } from '@/hooks/use-preferences'
 import { monthRange } from '@/lib/budget'
 import { dayStart } from '@/lib/date-range'
 import { asciiDigits, parseMoney } from '@/lib/format'
+import { deleteNotePhotos } from '@/lib/note-photo'
 import { type FormKind, type FormSpec, RECORD_FORMS } from '@/lib/record-forms'
 import { changedName, namesIn } from '@/lib/split'
 
@@ -134,6 +136,9 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
     some(spec.sum) &&
     spec.fields.every(({ key, type, optional }) => optional || type === 'wallet' || read(key, type))
 
+  const photosOf = (data: Record<string, unknown>) =>
+    spec.fields.flatMap(({ key, type }) => (type === 'photo' && data[key] ? [String(data[key])] : []))
+
   const save = async () => {
     setSaving(true)
     const data: Record<string, unknown> = { ...existing?.data }
@@ -172,6 +177,7 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
         if (same) await renameMember(existing.id, renamed.from, renamed.to)
       }
       await updateRecord(existing.id, { amount, date, data })
+      await deleteNotePhotos(photosOf(existing.data).filter((p) => !photosOf(data).includes(p)))
     } else {
       const wantsEntry = spec.entry && spec.fields.some((x) => x.type === 'wallet')
       await addRecord({
@@ -206,6 +212,7 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
         : t.forms.deleteOnly
     if (!(await confirm({ title: t.forms.deleteTitle, message }))) return
     await deleteRecord(existing.id)
+    await deleteNotePhotos(photosOf(existing.data))
     // The page of the deleted record is right below this form, so leave both.
     if (spec.page) router.dismiss(2)
     else router.back()
@@ -251,6 +258,13 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
                 value={text || (members[0] ?? '')}
                 onChange={(v) => set(key, v)}
               />
+            </View>
+          )
+        if (type === 'photo')
+          return (
+            <View key={key}>
+              <Label>{label}</Label>
+              <PhotoField value={text || null} onChange={(v) => set(key, v)} folder="warranty" />
             </View>
           )
         if (type === 'wallet')

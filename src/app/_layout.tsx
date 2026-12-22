@@ -9,6 +9,7 @@ import { ConfirmProvider } from '@/components/confirm-dialog'
 import { LockOverlay } from '@/components/lock-overlay'
 import { NotificationRouter } from '@/components/notification-router'
 import { RecurringRunner } from '@/components/recurring-runner'
+import { ReminderSync } from '@/components/reminder-sync'
 import { SmsImporter } from '@/components/sms-importer'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
@@ -79,6 +80,10 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: t.budget.monthly }}
         />
         <Stack.Screen name="modals/note" options={{ presentation: 'modal', headerShown: true, title: t.notes.new }} />
+        <Stack.Screen
+          name="modals/share"
+          options={{ presentation: 'modal', headerShown: true, title: t.share.title }}
+        />
         <Stack.Screen name="modals/record-form" options={{ presentation: 'modal', headerShown: true, title: '' }} />
         <Stack.Screen
           name="modals/amma-entry"
@@ -164,6 +169,7 @@ function App() {
           <SmsImporter />
           <RecurringRunner />
           <WidgetUpdater />
+          <ReminderSync />
           <NotificationRouter />
           <LockOverlay />
           <StatusBar style={dark ? 'light' : 'dark'} />

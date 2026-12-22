@@ -22,4 +22,9 @@ dependencies {
   // plugin. Needed for HeadlessJsTaskService used by the SMS headless import.
   //noinspection GradleDynamicVersion
   implementation "com.facebook.react:react-native:+"
+  // ReplyReceiver extends its receiver.
+  // Expo ships it ready-built, under the name and version in its own config.
+  def notifications = new groovy.json.JsonSlurper()
+    .parse(file("../../../node_modules/expo-notifications/expo-module.config.json")).android.publication
+  compileOnly "${notifications.groupId}:${notifications.artifactId}:${notifications.version}"
 }

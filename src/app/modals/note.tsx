@@ -10,16 +10,19 @@ import { EnrichedTextInput, type EnrichedTextInputInstance, type OnChangeStateEv
 import { useAuth } from '@/auth/auth-context'
 import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
+import { DateField } from '@/components/ui/date-field'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
 import { Icon } from '@/components/ui/icon'
-import { DeleteLink, Hint, IconButton, Label } from '@/components/ui/kit'
+import { Chips, DeleteLink, Hint, IconButton, Label } from '@/components/ui/kit'
 import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
+import { TimeField } from '@/components/ui/time-field'
 import { FONT, Spacing, type Tint } from '@/constants/theme'
 import { db } from '@/db/client'
 import { addRecord, deleteRecord, updateRecord } from '@/db/repo'
 import { records } from '@/db/schema'
+import { useAllowReminders } from '@/hooks/use-allow-reminders'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import type { WalletIconName } from '@/lib/categories'
@@ -55,6 +58,7 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
   const f = useFormat()
   const router = useRouter()
   const confirm = useConfirm()
+  const allowReminders = useAllowReminders()
   const unlocked = useAuth().status === 'unlocked'
 
   // The editor keeps its own text, so its start value must not follow what is saved later.
@@ -64,18 +68,25 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
   const [photos, setPhotos] = useState(existing?.photos ?? [])
   const [color, setColor] = useState(existing?.color)
   const [pinned, setPinned] = useState(!!existing?.pinned)
+  // One that has already rung is dropped with the next change.
+  const [remindAt, setRemindAt] = useState(() =>
+    existing?.remindAt && existing.remindAt > Date.now() ? existing.remindAt : undefined,
+  )
   // The row above the toolbar.
-  const [panel, setPanel] = useState<'color' | 'format' | null>(null)
-  const toggle = (name: 'color' | 'format') => setPanel(panel === name ? null : name)
+  const [panel, setPanel] = useState<'color' | 'format' | 'alarm' | null>(null)
+  const toggle = (name: 'color' | 'format' | 'alarm') => setPanel(panel === name ? null : name)
   const [style, setStyle] = useState<OnChangeStateEvent>()
   const editor = useRef<EnrichedTextInputInstance>(null)
 
   const [adding, setAdding] = useState(false)
-  const note = noteData({ title, html, photos, color, pinned })
+  const note = noteData({ title, html, photos, color, pinned, remindAt })
   const empty = isEmptyNote(note)
 
   const row = useRef(id)
-  const saved = useRef({ json: JSON.stringify(noteData({ ...existing, html: start })), photos: existing?.photos ?? [] })
+  const saved = useRef({
+    json: JSON.stringify(noteData({ ...existing, remindAt, html: start })),
+    photos: existing?.photos ?? [],
+  })
   const gone = useRef(false)
   const drop = async () => {
     gone.current = true
@@ -87,7 +98,7 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
   const store = async (late: string[] = []) => {
     if (gone.current) return deleteNotePhotos(late)
     const kept = [...photos, ...late]
-    const data = noteData({ title, html, photos: kept, color, pinned })
+    const data = noteData({ title, html, photos: kept, color, pinned, remindAt })
     const json = JSON.stringify(data)
     if (isEmptyNote(data)) {
       // Everything was erased. Only leaving the page removes the note, not a look at another app.
@@ -176,6 +187,25 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
     router.back()
   }
 
+  const remind = async (at: number) => {
+    setRemindAt(at)
+    await allowReminders()
+  }
+  const at = new Date(remindAt ?? 0)
+  // Checked every half minute while the page is open.
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  const passed = remindAt !== undefined && remindAt <= now
+  const evening = new Date(now).getHours() < 21
+  // Days ahead of today, at this hour.
+  const later = (days: number, hour: number) => {
+    const d = new Date()
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour).getTime()
+  }
+
   const tool = (name: keyof typeof t.notes.tools, icon: WalletIconName, press: () => void, on?: boolean) => (
     <Press
       onPress={press}
@@ -204,11 +234,21 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
         options={{
           title: id === null ? t.notes.new : t.notes.edit,
           headerRight: () => (
-            <IconButton
-              icon={pinned ? 'pin' : 'pin-outline'}
-              label={pinned ? t.notes.unpin : t.notes.pin}
-              onPress={() => setPinned(!pinned)}
-            />
+            <View style={styles.header}>
+              <IconButton
+                icon={remindAt ? 'bell-ring' : 'bell-outline'}
+                label={t.reminders.set}
+                onPress={() => {
+                  Keyboard.dismiss()
+                  toggle('alarm')
+                }}
+              />
+              <IconButton
+                icon={pinned ? 'pin' : 'pin-outline'}
+                label={pinned ? t.notes.unpin : t.notes.pin}
+                onPress={() => setPinned(!pinned)}
+              />
+            </View>
           ),
         }}
       />
@@ -269,6 +309,17 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
           onSubmitEditing={() => editor.current?.focus()}
           style={styles.title}
         />
+        {remindAt ? (
+          <Press
+            onPress={() => toggle('alarm')}
+            accessibilityRole="button"
+            style={[styles.alarm, { backgroundColor: theme.backgroundSelected }]}>
+            <MaterialCommunityIcons name="bell-ring" size={18} color={theme.accent} />
+            <ThemedText type="small" style={styles.bold}>
+              {f.date(remindAt)}, {f.time(remindAt)}
+            </ThemedText>
+          </Press>
+        ) : null}
         <EnrichedTextInput
           ref={editor}
           defaultValue={start}
@@ -303,6 +354,46 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
         {id === null ? null : <DeleteLink label={t.common.delete} onPress={remove} />}
       </ScrollView>
       <Footer>
+        {panel === 'alarm' ? (
+          <View style={[styles.alarmPanel, { borderTopColor: theme.border }]}>
+            {remindAt ? (
+              <>
+                <DateField
+                  label={t.reminders.when}
+                  value={remindAt}
+                  onChange={(day) => {
+                    if (day !== null) setRemindAt(new Date(day).setHours(at.getHours(), at.getMinutes()))
+                  }}
+                />
+                <TimeField
+                  value={at.getHours() * 60 + at.getMinutes()}
+                  onChange={(m) => setRemindAt(new Date(remindAt).setHours(Math.floor(m / 60), m % 60, 0, 0))}
+                />
+                {passed ? <Hint tone="expense">{t.reminders.past}</Hint> : null}
+                <DeleteLink
+                  label={t.reminders.remove}
+                  onPress={() => {
+                    setRemindAt(undefined)
+                    setPanel(null)
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                <Label>{t.reminders.set}</Label>
+                <Chips
+                  options={[
+                    ...(evening ? [{ value: 'tonight', label: t.reminders.tonight }] : []),
+                    { value: 'tomorrow', label: t.reminders.tomorrow },
+                    { value: 'week', label: t.reminders.week },
+                  ]}
+                  value={null}
+                  onChange={(v) => remind(v === 'tonight' ? later(0, 21) : later(v === 'week' ? 7 : 1, 10))}
+                />
+              </>
+            )}
+          </View>
+        ) : null}
         {panel === 'color' ? (
           <View style={styles.colors}>
             {[undefined, ...COLORS].map((c, i) => (
@@ -371,6 +462,17 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
 
 const styles = StyleSheet.create({
   page: { padding: Spacing.three, gap: Spacing.three, paddingBottom: Spacing.five, flexGrow: 1 },
+  header: { flexDirection: 'row' },
+  alarm: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.two,
+    minHeight: 40,
+    paddingHorizontal: Spacing.three,
+    borderRadius: 20,
+  },
+  alarmPanel: { gap: Spacing.two, paddingTop: Spacing.two, paddingBottom: Spacing.two, borderTopWidth: 1 },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   wide: { width: '100%', height: 220 },
   half: { flexGrow: 1, flexBasis: '45%', height: 150 },

@@ -71,3 +71,15 @@ export function senderId(sender: string): string | null {
 export function bankById(id: string | null | undefined): Bank | null {
   return BANKS.find((b) => b.id === id) ?? null
 }
+
+/**
+ * Read a bank message that was shared or copied, so without its sender. Only bKash is certain, by its TrxID.
+ * The other readers know amounts but not whose message it is, so then the bank is left open.
+ */
+export function readShared(body: string): (ParsedSms & { bank?: string }) | null {
+  if (/\bTrxID\b/i.test(body)) {
+    const read = parseBkashSms(body)
+    return read && { ...read, ...(!/nagad|rocket|upay/i.test(body) && { bank: 'bkash' }) }
+  }
+  return parseCityBankSms(body) ?? parseStanChartSms(body)
+}

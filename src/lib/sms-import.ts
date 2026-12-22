@@ -95,6 +95,7 @@ async function warnIfFake(sms: IncomingSms): Promise<void> {
 export async function smsImportTask({ startId, ...data }: IncomingSms & { startId?: number }) {
   await ensureMigrated().catch(() => {})
   // Each step stands alone: a failed one must not stop the next or crash the task.
-  for (const step of [warnIfFake, importSms, notifyBudgets, () => runAutoBackup()]) await step(data).catch(() => {})
+  for (const step of [warnIfFake, importSms, notifyBudgets, () => runAutoBackup({ photos: false })])
+    await step(data).catch(() => {})
   finishSms(startId)
 }

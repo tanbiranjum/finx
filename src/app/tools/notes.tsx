@@ -13,6 +13,7 @@ import { Spacing } from '@/constants/theme'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useRecords } from '@/hooks/use-records'
 import { useTheme } from '@/hooks/use-theme'
+import { useToday } from '@/hooks/use-today'
 import { type NoteData, type NoteLine, noteLines } from '@/lib/note'
 import { resolveReceipt } from '@/lib/receipt'
 
@@ -101,6 +102,7 @@ function NoteCard({ note: { id, date, data, lines } }: { note: Note }) {
   const theme = useTheme()
   const f = useFormat()
   const router = useRouter()
+  const today = useToday()
   const shown = lines.slice(0, MAX_LINES)
   const photos = data.photos ?? []
   // The place in its own list, not in the note: a list can start after some text.
@@ -153,6 +155,14 @@ function NoteCard({ note: { id, date, data, lines } }: { note: Note }) {
           </View>
         ))}
         {lines.length > MAX_LINES ? <ThemedText type="small">…</ThemedText> : null}
+        {data.remindAt && data.remindAt >= today ? (
+          <View style={styles.line}>
+            <MaterialCommunityIcons name="bell-ring" size={16} color={theme.accent} style={styles.mark} />
+            <ThemedText type="small" style={styles.text}>
+              {f.date(data.remindAt)}, {f.time(data.remindAt)}
+            </ThemedText>
+          </View>
+        ) : null}
         <ThemedText type="small" themeColor="textSecondary" style={styles.date}>
           {f.date(date)}
         </ThemedText>

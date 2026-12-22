@@ -1,7 +1,5 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
-import { Image } from 'expo-image'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
@@ -10,6 +8,7 @@ import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { PhotoField } from '@/components/ui/photo-field'
 import { Press } from '@/components/ui/press'
 import { Select } from '@/components/ui/select'
 import { TextInput } from '@/components/ui/text-input'
@@ -22,7 +21,6 @@ import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { parseMoney } from '@/lib/format'
 import { guessCategory, hasWords, parseQuick } from '@/lib/quick'
-import { captureReceiptPhoto, pickReceiptFromLibrary, resolveReceipt } from '@/lib/receipt'
 
 type Type = 'income' | 'expense'
 
@@ -39,6 +37,8 @@ export default function TransactionForm() {
     plain?: string
     type?: Type
     noteId?: string
+    /** A photo shared from another app, already copied. */
+    receipt?: string
   }>()
   const editId = params.id ? Number(params.id) : null
   const { data: walletRows, updatedAt } = useLiveQuery(db.select().from(wallets))
@@ -61,7 +61,10 @@ export default function TransactionForm() {
   const [walletId, setWalletId] = useState<number | null>(params.walletId ? Number(params.walletId) : null)
   const [picked, setPicked] = useState<string | null>(null)
   const [note, setNote] = useState(quick?.note ?? '')
-  const [receipt, setReceipt] = useState<string | null>(null)
+  const [receipt, setReceipt] = useState<string | null>(
+    // Links can come from outside, so only a file of FinX itself.
+    params.receipt && /^receipts\/[\w-]+\.\w+$/.test(params.receipt) ? params.receipt : null,
+  )
   const [saving, setSaving] = useState(false)
 
   // Prefill from the loaded row exactly once (avoid clobbering user edits).
@@ -134,11 +137,6 @@ export default function TransactionForm() {
       await finishNote(params.noteId)
     }
     router.back()
-  }
-
-  const addReceipt = async (from: 'camera' | 'library') => {
-    const uri = from === 'camera' ? await captureReceiptPhoto() : await pickReceiptFromLibrary()
-    if (uri) setReceipt(uri)
   }
 
   if (!updatedAt) return <ThemedView style={styles.container} />
@@ -240,38 +238,7 @@ export default function TransactionForm() {
         <ThemedText type="small" themeColor="textSecondary">
           {t.tx.receiptOptional}
         </ThemedText>
-        {receipt ? (
-          <View style={styles.receiptRow}>
-            <Press onPress={() => router.push(`/modals/receipt?uri=${encodeURIComponent(receipt)}`)}>
-              <Image source={{ uri: resolveReceipt(receipt) }} style={styles.receiptThumb} contentFit="cover" />
-            </Press>
-            <Press onPress={() => setReceipt(null)} hitSlop={14} style={styles.receiptRemove}>
-              <MaterialCommunityIcons name="trash-can-outline" size={18} color={theme.expense} />
-              <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
-                {t.tx.remove}
-              </ThemedText>
-            </Press>
-          </View>
-        ) : (
-          <View style={styles.receiptRow}>
-            <Press
-              onPress={() => addReceipt('camera')}
-              style={[styles.receiptBtn, { backgroundColor: theme.backgroundElement }]}>
-              <MaterialCommunityIcons name="camera-outline" size={18} color={theme.text} />
-              <ThemedText type="small" style={{ fontWeight: '600' }}>
-                {t.tx.takePhoto}
-              </ThemedText>
-            </Press>
-            <Press
-              onPress={() => addReceipt('library')}
-              style={[styles.receiptBtn, { backgroundColor: theme.backgroundElement }]}>
-              <MaterialCommunityIcons name="image-outline" size={18} color={theme.text} />
-              <ThemedText type="small" style={{ fontWeight: '600' }}>
-                {t.tx.choose}
-              </ThemedText>
-            </Press>
-          </View>
-        )}
+        <PhotoField value={receipt} onChange={setReceipt} />
       </ScrollView>
       <Footer>
         <Button label={t.common.save} disabled={!canSave} onPress={save} />
@@ -296,16 +263,4 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginBottom: Spacing.two },
   chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: Spacing.three, borderRadius: Spacing.four },
   empty: { textAlign: 'center', paddingVertical: Spacing.four },
-  receiptRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.two },
-  receiptBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.three,
-  },
-  receiptThumb: { width: 64, height: 64, borderRadius: Spacing.two },
-  receiptRemove: { flexDirection: 'row', alignItems: 'center', gap: Spacing.half },
 })

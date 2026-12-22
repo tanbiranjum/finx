@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications'
-import { useRouter } from 'expo-router'
+import { type Href, useRouter } from 'expo-router'
 import { useEffect, useRef } from 'react'
 
 import { deleteTransaction } from '@/db/repo'
@@ -17,7 +17,8 @@ export function NotificationRouter() {
 
   useEffect(() => {
     async function handle(response: Notifications.NotificationResponse) {
-      const { txId, budget } = response.notification.request.content.data ?? {}
+      const { txId, budget, link } = response.notification.request.content.data ?? {}
+      if (typeof link === 'string') router.push(link as Href)
       if (budget === true) router.push('/tools/budget')
       if (typeof txId !== 'number') return
       const identifier = response.notification.request.identifier

@@ -11,6 +11,11 @@ export const ACTION_UNDO = 'undo'
 export const ACTION_VIEW = 'view'
 
 const WARNING_CHANNEL = 'fake_sms'
+export const REMINDER_CHANNEL = 'reminders'
+
+/** The evening question, which can be answered in the notification. `ReplyReceiver.kt` knows the button by name. */
+export const EVENING_CATEGORY = 'evening'
+const ACTION_REPLY = 'evening_reply'
 
 let configuredLang: Lang | null = null
 
@@ -26,7 +31,7 @@ export async function setupNotifications(lang: Lang): Promise<void> {
 
   Notifications.setNotificationHandler({
     handleNotification: async ({ request }) => ({
-      shouldPlaySound: request.content.data?.warning === true,
+      shouldPlaySound: request.content.data?.warning === true || request.content.data?.mark !== undefined,
       shouldSetBadge: false,
       shouldShowBanner: true,
       shouldShowList: true,
@@ -42,6 +47,10 @@ export async function setupNotifications(lang: Lang): Promise<void> {
       name: strings(lang).fakeSms.channel,
       importance: Notifications.AndroidImportance.HIGH,
     })
+    await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
+      name: strings(lang).reminders.channel,
+      importance: Notifications.AndroidImportance.HIGH,
+    })
   }
 
   await Notifications.setNotificationCategoryAsync(SMS_TX_CATEGORY, [
@@ -49,6 +58,15 @@ export async function setupNotifications(lang: Lang): Promise<void> {
     // so a second Undo would silently cancel the first.
     { identifier: ACTION_VIEW, buttonTitle: t.view, options: { opensAppToForeground: true } },
     { identifier: ACTION_UNDO, buttonTitle: t.undo, options: { opensAppToForeground: true, isDestructive: true } },
+  ])
+  const { reply, example } = strings(lang).evening
+  await Notifications.setNotificationCategoryAsync(EVENING_CATEGORY, [
+    {
+      identifier: ACTION_REPLY,
+      buttonTitle: reply,
+      textInput: { placeholder: example, submitButtonTitle: reply },
+      options: { opensAppToForeground: false },
+    },
   ])
 }
 

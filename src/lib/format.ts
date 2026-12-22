@@ -64,4 +64,11 @@ export function formatDate(epochMs: number, lang: Lang = 'en'): string {
   return localDigits(`${d.getDate()} ${strings(lang).monthsInDate[d.getMonth()]} ${d.getFullYear()}`, lang)
 }
 
+/** 9:05 PM, or রাত ৯:০৫. */
+export function formatTime(epochMs: number, lang: Lang = 'en'): string {
+  const d = new Date(epochMs)
+  const clock = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`
+  return strings(lang).clock(d.getHours(), localDigits(clock, lang))
+}
+
 export const CURRENCIES = ['BDT', 'USD', 'EUR', 'GBP', 'PKR', 'INR', 'AED', 'TRY', 'JPY'] as const

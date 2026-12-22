@@ -22,7 +22,10 @@ mock.module('expo-sqlite', () => ({
   }),
 }))
 mock.module('react-native', () => ({ Platform: { OS: 'android', select: (o) => o.default ?? o.web } }))
-mock.module('expo-document-picker', () => ({}))
+let picked = null
+mock.module('expo-document-picker', () => ({
+  getDocumentAsync: async () => ({ canceled: !picked, assets: [{ uri: picked }] }),
+}))
 mock.module('expo-sharing', () => ({}))
 
 const secure = new Map()
@@ -33,7 +36,19 @@ mock.module('expo-secure-store', () => ({
 }))
 
 let slow = 0
+const zip = { text: null, lost: 0, calls: [] }
 mock.module('../../modules/sms-listener', () => ({
+  default: {
+    writeZip: async (uri, text, photos, key) => {
+      zip.calls.push({ uri, photos, key })
+      files.set(uri, text)
+    },
+    readZipText: async () => zip.text,
+    restoreZipPhotos: async (uri, key) => {
+      zip.calls.push({ restored: uri, key })
+      return zip.lost
+    },
+  },
   pbkdf2: async (p, salt, rounds) => {
     slow++
     return node.pbkdf2Sync(p, Buffer.from(salt, 'base64'), rounds, 32, 'sha256').toString('hex')
@@ -66,6 +81,7 @@ const DIR = 'content://docs/tree/primary%3AFinX'
 const uriOf = (name) => `${DIR}/document/primary%3AFinX%2F${encodeURIComponent(name)}`
 const files = new Map()
 let broken = null
+let onPhone = true
 mock.module('expo-file-system', () => ({ File: class {} }))
 mock.module('expo-file-system/legacy', () => ({
   writeAsStringAsync: async (uri, text) => {
@@ -74,6 +90,7 @@ mock.module('expo-file-system/legacy', () => ({
     files.set(uri, text)
   },
   deleteAsync: async (uri) => void files.delete(uri),
+  getInfoAsync: async () => ({ exists: onPhone }),
   StorageAccessFramework: {
     createFileAsync: async (dir, name) => {
       if (broken === 'folder' || dir !== DIR) throw new Error('no access')
@@ -302,5 +319,52 @@ describe('fake SMS', () => {
     ['01712345678', ''],
   ])('stays quiet: %s %s', (sender, body) => {
     expect(detectFakeSms({ sender, body })).toBeNull()
+  })
+})
+
+describe('photos in a backup', () => {
+  const addNote = (path) => repo.addRecord({ kind: 'note', data: { text: 'a', photos: [path] } })
+
+  test('with a photo the file is a zip, and it is tidied up like the others', async () => {
+    zip.calls.length = 0
+    await addNote('notes/17-ab_c.jpg')
+    raw.run("update records set data = json_set(data, '$.x', 'file:///data/user/0/a/files/avatars/9.png')")
+    await runAutoBackup()
+    const [{ uri, photos, key }] = zip.calls
+    expect(decodeURIComponent(uri)).toMatch(/finx-auto-[\d_-]+\.zip/)
+    expect([photos, key]).toEqual([['notes/17-ab_c.jpg', 'avatars/9.png'], null])
+    const old = [1, 2, 3, 4].map((d) => uriOf(`finx-auto-2026-01-0${d}_10-00-00.zip`))
+    expect(oldAutoFiles([...old, uri], uri)).toEqual([old[0]])
+  })
+
+  test('photos come back after the data, with the password of the file', async () => {
+    const { pickBackupFile } = await import('./backup')
+    zip.calls.length = 0
+    await addNote('notes/1.jpg')
+    zip.text = JSON.stringify(await repo.exportData())
+    picked = 'file:///cache/x.zip'
+    const data = await pickBackupFile()
+    zip.lost = 2
+    const key = { key: 'ab', salt: 's', rounds: 600000 }
+    expect((await restoreBackup(data, key)).lostPhotos).toBe(2)
+    expect(zip.calls.find((c) => c.restored)).toEqual({ restored: picked, key: 'ab' })
+    // The next plain backup must not bring those photos again.
+    zip.calls.length = 0
+    zip.text = null
+    zip.lost = 0
+    expect((await restoreBackup(data)).lostPhotos).toBe(0)
+    expect(zip.calls.some((c) => c.restored)).toBe(false)
+    onPhone = false
+    expect((await restoreBackup(data)).lostPhotos).toBe(3) // all notes of this group
+    onPhone = true
+  })
+
+  test('an SMS leaves a backup with photos to the app', async () => {
+    zip.calls.length = 0
+    await addNote('notes/1.jpg')
+    await runAutoBackup({ photos: false })
+    expect(zip.calls).toEqual([])
+    await runAutoBackup()
+    expect(zip.calls).toHaveLength(1)
   })
 })

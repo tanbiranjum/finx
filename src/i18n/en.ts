@@ -4,6 +4,7 @@ export const en = {
   monthsInDate: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   weekdaysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  clock: (hour: number, time: string) => `${time} ${hour < 12 ? 'AM' : 'PM'}`,
 
   common: {
     income: 'Income',
@@ -305,6 +306,7 @@ export const en = {
       rent: { name: 'Rent khata', hint: 'For landlords, with a Bangla receipt' },
       abroad: { name: 'Money from abroad', hint: 'Split it in one tap' },
       amma: { name: 'Amma mode', hint: 'Very large text and three buttons' },
+      warranty: { name: 'Warranty box', hint: 'Receipts, and a reminder before it ends' },
       cash: { name: 'Cash counter', hint: 'Count your notes and fix your cash wallet' },
       words: { name: 'Amount in words', hint: 'Bangla words for cheques and receipts' },
     },
@@ -498,6 +500,14 @@ export const en = {
       weekly: 'Every week',
       got: 'I got it',
       gave: 'I gave it',
+    },
+    warranty: {
+      title: 'Add a warranty',
+      name: 'What did you buy?',
+      date: 'Bought on',
+      months: 'Warranty in months (1 year = 12)',
+      photo: 'Photo of the receipt',
+      shop: 'Shop and phone number',
     },
     samity: {
       title: 'New samity or DPS',
@@ -836,7 +846,7 @@ export const en = {
     debt: 'Lent or borrowed',
     transfer: 'Transfer between wallets',
     price: 'Bazar price',
-    hint: 'A short note goes away when you save it there. One with a list, photo, title, color or pin stays.',
+    hint: 'A short note goes away when you save it there. One with a list, photo, title, color, pin or reminder stays.',
     deleteTitle: 'Delete this note?',
     deleteMessage: 'You cannot get it back.',
   },
@@ -907,6 +917,7 @@ export const en = {
   },
 
   backup: {
+    lostPhotos: 'Some photos are missing or could not be opened.',
     weekly: 'Back up every week',
     weeklyHint: 'FinX saves a copy to your folder by itself.',
     last: (date: string) => `Last backup: ${date}`,
@@ -918,7 +929,7 @@ export const en = {
     failedFolder: 'The last backup did not work. The folder may be gone, or the phone may be full.',
     failedPassword: 'Backups have stopped. Please set the backup password again.',
     send: 'Send a copy',
-    note: 'Backups stay on this phone. If you lose the phone, you lose them too, so send a copy somewhere else sometimes. Photos of receipts and notes are not included.',
+    note: 'Backups stay on this phone. If you lose the phone, you lose them too, so send a copy somewhere else sometimes. Photos of receipts and notes are included.',
     password: 'Backup password',
     on: 'On',
     off: 'Off',
@@ -972,6 +983,60 @@ export const en = {
     confirmBiometric: 'Turn on fingerprint or face unlock',
     deleteKey: 'Delete last digit',
   },
+
+  reminders: {
+    channel: 'Reminders',
+    set: 'Remind me',
+    when: 'Remind me on',
+    tonight: 'Tonight, 9 PM',
+    tomorrow: 'Tomorrow, 10 AM',
+    week: 'In a week, 10 AM',
+    past: 'This time has already passed. Pick a later one.',
+    remove: 'Remove reminder',
+    hour: 'Hour',
+    minute: 'Minutes',
+    denied: 'FinX cannot remind you yet',
+    deniedHint: 'Allow notifications for FinX in your phone settings.',
+    lateTitle: 'Ring at the right time?',
+    lateHint: 'Your phone may ring up to an hour late. To ring on time, turn on “Alarms & reminders” on the next page.',
+    lateAllow: 'Open settings',
+  },
+
+  evening: {
+    label: 'Ask me every evening',
+    hint: 'Answer in the notification, without opening FinX.',
+    question: 'Did you spend anything today?',
+    example: 'tea 20, rickshaw 60',
+    reply: 'Write',
+    saved: (wallet: string) => `Saved in ${wallet}`,
+    asNote: 'Saved as a note',
+    kept: (text: string) => `Kept as a note: ${text}`,
+    nothing: 'Nothing today. Well done!',
+    failed: 'Not saved. Please add it in FinX.',
+  },
+
+  warranty: {
+    emptyTitle: 'No warranties yet',
+    emptyMessage: 'Take a photo of the receipt for a fridge, phone or fan. FinX reminds you before the warranty ends.',
+    ends: (date: string) => `Ends on ${date}`,
+    ended: (date: string) => `Ended on ${date}`,
+    days: (n: string) => `${n} days`,
+    months: (n: string) => `${n} months`,
+    over: 'Ended',
+    hint: 'FinX reminds you 30 days and 3 days before the end.',
+    alert: (name: string) => `The warranty of ${name} ends soon`,
+  },
+
+  share: {
+    title: 'Add to FinX',
+    entryPhoto: 'With this picture as the receipt',
+    entryText: 'FinX fills in what it can read',
+    noteHint: 'Keep it and use it later',
+    nothing: 'Nothing arrived',
+    nothingHint: 'Go back to the other app and share a picture or text to FinX again.',
+  },
+
+  widget: { add: 'Spent', addLabel: 'Add an expense' },
 
   notifications: { channel: 'Entries', view: 'View', undo: 'Undo', received: 'Money received', payment: 'Payment' },
 
