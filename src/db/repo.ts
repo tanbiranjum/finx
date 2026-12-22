@@ -17,6 +17,12 @@ import { type Anchor, advance, type Frequency, firstOccurrence } from '@/lib/rec
 /** Epoch-ms helper kept in one place so tests/screens stay consistent. */
 const now = () => Date.now()
 
+// NOTE: every `db.transaction` callback here must stay synchronous (`.run()`,
+// `.get()`, `.all()`, no `await`). The expo-sqlite driver commits as soon as the
+// callback returns, so an async one runs outside the transaction and a failed
+// step would not be rolled back.
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
 // ----------------------------------------------------------------------------
 // Wallets
 // ----------------------------------------------------------------------------
@@ -59,7 +65,7 @@ export async function findWalletBySmsSender(smsSender: string) {
 // Transactions — adjust wallet balance atomically
 // ----------------------------------------------------------------------------
 
-export async function addTransaction(input: {
+type TransactionInput = {
   walletId: number
   type: 'income' | 'expense'
   amount: number // positive minor units
@@ -68,29 +74,35 @@ export async function addTransaction(input: {
   receipt?: string | null
   smsBody?: string | null
   date?: number
-}) {
+}
+
+/** Insert a transaction and move its wallet's balance, inside the caller's db transaction. */
+function postTransaction(tx: Tx, input: TransactionInput): number {
   const delta = input.type === 'income' ? input.amount : -input.amount
-  return await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(transactions)
-      .values({
-        walletId: input.walletId,
-        type: input.type,
-        amount: input.amount,
-        category: input.category ?? 'other',
-        note: input.note,
-        receipt: input.receipt ?? null,
-        smsBody: input.smsBody ?? null,
-        date: input.date ?? now(),
-        createdAt: now(),
-      })
-      .returning({ id: transactions.id })
-    await tx
-      .update(wallets)
-      .set({ balance: sql`${wallets.balance} + ${delta}` })
-      .where(eq(wallets.id, input.walletId))
-    return row.id
-  })
+  const row = tx
+    .insert(transactions)
+    .values({
+      walletId: input.walletId,
+      type: input.type,
+      amount: input.amount,
+      category: input.category ?? 'other',
+      note: input.note,
+      receipt: input.receipt ?? null,
+      smsBody: input.smsBody ?? null,
+      date: input.date ?? now(),
+      createdAt: now(),
+    })
+    .returning({ id: transactions.id })
+    .get()
+  tx.update(wallets)
+    .set({ balance: sql`${wallets.balance} + ${delta}` })
+    .where(eq(wallets.id, input.walletId))
+    .run()
+  return row.id
+}
+
+export async function addTransaction(input: TransactionInput) {
+  return db.transaction((tx) => postTransaction(tx, input))
 }
 
 /**
@@ -110,8 +122,8 @@ export async function updateTransaction(
     date?: number
   },
 ) {
-  await db.transaction(async (tx) => {
-    const [old] = await tx.select().from(transactions).where(eq(transactions.id, id))
+  await db.transaction((tx) => {
+    const old = tx.select().from(transactions).where(eq(transactions.id, id)).get()
     if (!old) throw new Error('transaction not found')
 
     const next = {
@@ -124,17 +136,16 @@ export async function updateTransaction(
     // as two updates so a wallet change moves money off one and onto the other.
     const oldDelta = old.type === 'income' ? old.amount : -old.amount
     const newDelta = next.type === 'income' ? next.amount : -next.amount
-    await tx
-      .update(wallets)
+    tx.update(wallets)
       .set({ balance: sql`${wallets.balance} - ${oldDelta}` })
       .where(eq(wallets.id, old.walletId))
-    await tx
-      .update(wallets)
+      .run()
+    tx.update(wallets)
       .set({ balance: sql`${wallets.balance} + ${newDelta}` })
       .where(eq(wallets.id, next.walletId))
+      .run()
 
-    await tx
-      .update(transactions)
+    tx.update(transactions)
       .set({
         walletId: next.walletId,
         type: next.type,
@@ -145,19 +156,20 @@ export async function updateTransaction(
         date: input.date ?? old.date,
       })
       .where(eq(transactions.id, id))
+      .run()
   })
 }
 
 export async function deleteTransaction(id: number) {
-  await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(transactions).where(eq(transactions.id, id))
+  await db.transaction((tx) => {
+    const row = tx.select().from(transactions).where(eq(transactions.id, id)).get()
     if (!row) return
     const reverse = row.type === 'income' ? -row.amount : row.amount
-    await tx
-      .update(wallets)
+    tx.update(wallets)
       .set({ balance: sql`${wallets.balance} + ${reverse}` })
       .where(eq(wallets.id, row.walletId))
-    await tx.delete(transactions).where(eq(transactions.id, id))
+      .run()
+    tx.delete(transactions).where(eq(transactions.id, id)).run()
   })
 }
 
@@ -174,40 +186,42 @@ export async function createTransfer(input: {
 }) {
   if (input.fromWalletId === input.toWalletId) throw new Error('Pick two different wallets.')
   if (input.amount <= 0) throw new Error('Amount must be greater than zero.')
-  await db.transaction(async (tx) => {
-    await tx.insert(transfers).values({
-      fromWalletId: input.fromWalletId,
-      toWalletId: input.toWalletId,
-      amount: input.amount,
-      note: input.note,
-      date: input.date ?? now(),
-      createdAt: now(),
-    })
-    await tx
-      .update(wallets)
+  await db.transaction((tx) => {
+    tx.insert(transfers)
+      .values({
+        fromWalletId: input.fromWalletId,
+        toWalletId: input.toWalletId,
+        amount: input.amount,
+        note: input.note,
+        date: input.date ?? now(),
+        createdAt: now(),
+      })
+      .run()
+    tx.update(wallets)
       .set({ balance: sql`${wallets.balance} - ${input.amount}` })
       .where(eq(wallets.id, input.fromWalletId))
-    await tx
-      .update(wallets)
+      .run()
+    tx.update(wallets)
       .set({ balance: sql`${wallets.balance} + ${input.amount}` })
       .where(eq(wallets.id, input.toWalletId))
+      .run()
   })
 }
 
 /** Undo a transfer: move the money back and remove the record. */
 export async function deleteTransfer(id: number) {
-  await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(transfers).where(eq(transfers.id, id))
+  await db.transaction((tx) => {
+    const row = tx.select().from(transfers).where(eq(transfers.id, id)).get()
     if (!row) return
-    await tx
-      .update(wallets)
+    tx.update(wallets)
       .set({ balance: sql`${wallets.balance} + ${row.amount}` })
       .where(eq(wallets.id, row.fromWalletId))
-    await tx
-      .update(wallets)
+      .run()
+    tx.update(wallets)
       .set({ balance: sql`${wallets.balance} - ${row.amount}` })
       .where(eq(wallets.id, row.toWalletId))
-    await tx.delete(transfers).where(eq(transfers.id, id))
+      .run()
+    tx.delete(transfers).where(eq(transfers.id, id)).run()
   })
 }
 
@@ -236,36 +250,40 @@ export async function createRecurring(input: {
   const stamp = now()
   let nextRun = firstOccurrence(stamp, input.frequency, anchor)
 
-  if (input.postNow) {
-    await addTransaction({
-      walletId: input.walletId,
-      type: input.type,
-      amount: input.amount,
-      category: input.category ?? 'other',
-      note: input.note ?? undefined,
-      date: stamp,
-    })
-    // If the first scheduled run is also today, skip it so the runner doesn't
-    // double-post on the same day.
-    if (nextRun <= stamp) nextRun = advance(nextRun, input.frequency, interval, anchor)
-  }
+  // If the first scheduled run is also today, skip it so the runner doesn't
+  // double-post on the same day.
+  if (input.postNow && nextRun <= stamp) nextRun = advance(nextRun, input.frequency, interval, anchor)
 
-  await db.insert(recurring).values({
-    walletId: input.walletId,
-    type: input.type,
-    amount: input.amount,
-    category: input.category ?? 'other',
-    note: input.note ?? null,
-    frequency: input.frequency,
-    interval,
-    weekday: input.weekday ?? null,
-    dayOfMonth: input.dayOfMonth ?? null,
-    month: input.month ?? null,
-    nextRun,
-    endDate: input.endDate ?? null,
-    lastPostedAt: input.postNow ? stamp : null,
-    active: 1,
-    createdAt: now(),
+  db.transaction((tx) => {
+    if (input.postNow) {
+      postTransaction(tx, {
+        walletId: input.walletId,
+        type: input.type,
+        amount: input.amount,
+        category: input.category,
+        note: input.note ?? undefined,
+        date: stamp,
+      })
+    }
+    tx.insert(recurring)
+      .values({
+        walletId: input.walletId,
+        type: input.type,
+        amount: input.amount,
+        category: input.category ?? 'other',
+        note: input.note ?? null,
+        frequency: input.frequency,
+        interval,
+        weekday: input.weekday ?? null,
+        dayOfMonth: input.dayOfMonth ?? null,
+        month: input.month ?? null,
+        nextRun,
+        endDate: input.endDate ?? null,
+        lastPostedAt: input.postNow ? stamp : null,
+        active: 1,
+        createdAt: now(),
+      })
+      .run()
   })
 }
 
@@ -324,42 +342,46 @@ export async function deleteRecurring(id: number) {
  */
 export async function runDueRecurring(): Promise<number> {
   const stamp = now()
-  const rules = await db.select().from(recurring).where(eq(recurring.active, 1))
+  const rules = db.select().from(recurring).where(eq(recurring.active, 1)).all()
   let posted = 0
 
   for (const r of rules) {
-    let next = r.nextRun
-    let count = 0
-    // Cap iterations so a long-dormant rule can't post thousands of rows.
-    while (count < 120 && next <= stamp && (r.endDate == null || next <= r.endDate)) {
-      await addTransaction({
-        walletId: r.walletId,
-        type: r.type,
-        amount: r.amount,
-        category: r.category,
-        note: r.note ?? undefined,
-        date: next,
-      })
-      next = advance(next, r.frequency, r.interval, {
-        weekday: r.weekday,
-        dayOfMonth: r.dayOfMonth,
-        month: r.month,
-      })
-      count++
-    }
-
-    const ended = r.endDate != null && next > r.endDate
-    if (next !== r.nextRun || ended) {
-      await db
-        .update(recurring)
-        .set({
-          nextRun: next,
-          lastPostedAt: count > 0 ? stamp : r.lastPostedAt,
-          active: ended ? 0 : 1,
+    // One db transaction per rule: the posts and the new `nextRun` are saved
+    // together, so a crash midway can't make the next launch post them again.
+    posted += db.transaction((tx) => {
+      let next = r.nextRun
+      let count = 0
+      // Cap iterations so a long-dormant rule can't post thousands of rows.
+      while (count < 120 && next <= stamp && (r.endDate == null || next <= r.endDate)) {
+        postTransaction(tx, {
+          walletId: r.walletId,
+          type: r.type,
+          amount: r.amount,
+          category: r.category,
+          note: r.note ?? undefined,
+          date: next,
         })
-        .where(eq(recurring.id, r.id))
-    }
-    posted += count
+        next = advance(next, r.frequency, r.interval, {
+          weekday: r.weekday,
+          dayOfMonth: r.dayOfMonth,
+          month: r.month,
+        })
+        count++
+      }
+
+      const ended = r.endDate != null && next > r.endDate
+      if (next !== r.nextRun || ended) {
+        tx.update(recurring)
+          .set({
+            nextRun: next,
+            lastPostedAt: count > 0 ? stamp : r.lastPostedAt,
+            active: ended ? 0 : 1,
+          })
+          .where(eq(recurring.id, r.id))
+          .run()
+      }
+      return count
+    })
   }
   return posted
 }
@@ -398,23 +420,25 @@ export async function createDebt(input: {
   const walletId = input.walletId ?? null
   // lend = money leaves wallet; borrow = money enters wallet.
   const delta = input.type === 'lend' ? -input.amount : input.amount
-  await db.transaction(async (tx) => {
-    await tx.insert(debts).values({
-      personId: input.personId,
-      walletId,
-      type: input.type,
-      principal: input.amount,
-      outstanding: input.amount,
-      note: input.note,
-      date: input.date ?? now(),
-      status: 'open',
-      createdAt: now(),
-    })
+  await db.transaction((tx) => {
+    tx.insert(debts)
+      .values({
+        personId: input.personId,
+        walletId,
+        type: input.type,
+        principal: input.amount,
+        outstanding: input.amount,
+        note: input.note,
+        date: input.date ?? now(),
+        status: 'open',
+        createdAt: now(),
+      })
+      .run()
     if (walletId !== null) {
-      await tx
-        .update(wallets)
+      tx.update(wallets)
         .set({ balance: sql`${wallets.balance} + ${delta}` })
         .where(eq(wallets.id, walletId))
+        .run()
     }
   })
 }
@@ -431,8 +455,8 @@ export async function recordPayment(input: {
   walletId?: number | null // null = cash, does not move a wallet
   date?: number
 }) {
-  await db.transaction(async (tx) => {
-    const [debt] = await tx.select().from(debts).where(eq(debts.id, input.debtId))
+  await db.transaction((tx) => {
+    const debt = tx.select().from(debts).where(eq(debts.id, input.debtId)).get()
     if (!debt) throw new Error('debt not found')
 
     const pay = Math.min(input.amount, debt.outstanding)
@@ -441,23 +465,25 @@ export async function recordPayment(input: {
     const delta = debt.type === 'lend' ? pay : -pay
     const newOutstanding = debt.outstanding - pay
 
-    await tx.insert(debtPayments).values({
-      debtId: debt.id,
-      walletId: walletId ?? null,
-      amount: pay,
-      date: input.date ?? now(),
-      createdAt: now(),
-    })
+    tx.insert(debtPayments)
+      .values({
+        debtId: debt.id,
+        walletId: walletId ?? null,
+        amount: pay,
+        date: input.date ?? now(),
+        createdAt: now(),
+      })
+      .run()
     if (walletId != null) {
-      await tx
-        .update(wallets)
+      tx.update(wallets)
         .set({ balance: sql`${wallets.balance} + ${delta}` })
         .where(eq(wallets.id, walletId))
+        .run()
     }
-    await tx
-      .update(debts)
+    tx.update(debts)
       .set({ outstanding: newOutstanding, status: newOutstanding <= 0 ? 'settled' : 'open' })
       .where(eq(debts.id, debt.id))
+      .run()
   })
 }
 
@@ -467,26 +493,26 @@ export async function deleteDebt(id: number) {
 
 /** Undo a repayment: restore outstanding, reverse the wallet move, reopen if needed. */
 export async function deletePayment(paymentId: number) {
-  await db.transaction(async (tx) => {
-    const [pay] = await tx.select().from(debtPayments).where(eq(debtPayments.id, paymentId))
+  await db.transaction((tx) => {
+    const pay = tx.select().from(debtPayments).where(eq(debtPayments.id, paymentId)).get()
     if (!pay) return
-    const [debt] = await tx.select().from(debts).where(eq(debts.id, pay.debtId))
+    const debt = tx.select().from(debts).where(eq(debts.id, pay.debtId)).get()
     if (debt) {
       const newOutstanding = debt.outstanding + pay.amount
       if (pay.walletId != null) {
         // Reverse the original effect: lend added to wallet, borrow subtracted.
         const delta = debt.type === 'lend' ? -pay.amount : pay.amount
-        await tx
-          .update(wallets)
+        tx.update(wallets)
           .set({ balance: sql`${wallets.balance} + ${delta}` })
           .where(eq(wallets.id, pay.walletId))
+          .run()
       }
-      await tx
-        .update(debts)
+      tx.update(debts)
         .set({ outstanding: newOutstanding, status: newOutstanding > 0 ? 'open' : 'settled' })
         .where(eq(debts.id, debt.id))
+        .run()
     }
-    await tx.delete(debtPayments).where(eq(debtPayments.id, paymentId))
+    tx.delete(debtPayments).where(eq(debtPayments.id, paymentId)).run()
   })
 }
 
@@ -527,15 +553,15 @@ export async function resetData(sel: ResetSelection) {
   // useLiveQuery won't refresh until restart. An always-true WHERE forces
   // per-row deletes and proper change notifications.
   const all = sql`1 = 1`
-  await db.transaction(async (tx) => {
-    if (sel.wallets) await tx.delete(wallets).where(all) // cascades to transfers
-    if (sel.people) await tx.delete(persons).where(all)
-    if (sel.debts) await tx.delete(debts).where(all)
+  await db.transaction((tx) => {
+    if (sel.wallets) tx.delete(wallets).where(all).run() // cascades to transfers
+    if (sel.people) tx.delete(persons).where(all).run()
+    if (sel.debts) tx.delete(debts).where(all).run()
     if (sel.transactions) {
-      await tx.delete(transactions).where(all)
+      tx.delete(transactions).where(all).run()
       // Transfers also move balances; clear them so zeroed balances stay consistent.
-      await tx.delete(transfers).where(all)
-      await tx.update(wallets).set({ balance: 0 })
+      tx.delete(transfers).where(all).run()
+      tx.update(wallets).set({ balance: 0 }).run()
     }
   })
 }
@@ -599,6 +625,11 @@ function isBackup(x: unknown): x is BackupData {
   )
 }
 
+/** Split rows into small inserts: SQLite allows at most 32766 values per statement. */
+function chunks<T>(rows: T[], size = 500): T[][] {
+  return Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => rows.slice(i * size, (i + 1) * size))
+}
+
 /** Replace ALL existing data with the backup. Throws on an invalid payload. */
 export async function importData(raw: unknown): Promise<{
   wallets: number
@@ -612,32 +643,50 @@ export async function importData(raw: unknown): Promise<{
   const transfersIn = Array.isArray(data.transfers) ? data.transfers : []
   // `recurring` was added in v3; older backups omit it.
   const recurringIn = Array.isArray(data.recurring) ? data.recurring : []
-  await db.transaction(async (tx) => {
+
+  // Backups from before foreign keys were enforced can hold rows whose wallet,
+  // person or debt was deleted. Skip those (or unlink an optional wallet), since
+  // a single one would make the whole import fail.
+  const walletIds = new Set(data.wallets.map((w) => w.id))
+  const personIds = new Set(data.persons.map((p) => p.id))
+  const linkedWallet = (id: number | null) => (id != null && walletIds.has(id) ? id : null)
+  const transactionsIn = data.transactions.filter((t) => walletIds.has(t.walletId))
+  const transfersOk = transfersIn.filter((t) => walletIds.has(t.fromWalletId) && walletIds.has(t.toWalletId))
+  const recurringOk = recurringIn.filter((r) => walletIds.has(r.walletId))
+  const debtsIn = data.debts
+    .filter((d) => personIds.has(d.personId))
+    .map((d) => ({ ...d, walletId: linkedWallet(d.walletId) }))
+  const debtIds = new Set(debtsIn.map((d) => d.id))
+  const paymentsIn = data.debtPayments
+    .filter((p) => debtIds.has(p.debtId))
+    .map((p) => ({ ...p, walletId: linkedWallet(p.walletId) }))
+
+  await db.transaction((tx) => {
     // Wipe children → parents (FK order). WHERE 1=1 keeps live queries fresh.
-    await tx.delete(debtPayments).where(all)
-    await tx.delete(debts).where(all)
-    await tx.delete(recurring).where(all)
-    await tx.delete(transfers).where(all)
-    await tx.delete(transactions).where(all)
-    await tx.delete(wallets).where(all)
-    await tx.delete(persons).where(all)
-    await tx.delete(settings).where(all)
+    tx.delete(debtPayments).where(all).run()
+    tx.delete(debts).where(all).run()
+    tx.delete(recurring).where(all).run()
+    tx.delete(transfers).where(all).run()
+    tx.delete(transactions).where(all).run()
+    tx.delete(wallets).where(all).run()
+    tx.delete(persons).where(all).run()
+    tx.delete(settings).where(all).run()
 
     // Insert parents → children. Explicit ids preserve the FK graph.
-    if (data.persons.length) await tx.insert(persons).values(data.persons)
-    if (data.wallets.length) await tx.insert(wallets).values(data.wallets)
-    if (data.settings.length) await tx.insert(settings).values(data.settings)
-    if (data.debts.length) await tx.insert(debts).values(data.debts)
-    if (data.transactions.length) await tx.insert(transactions).values(data.transactions)
-    if (transfersIn.length) await tx.insert(transfers).values(transfersIn)
-    if (recurringIn.length) await tx.insert(recurring).values(recurringIn)
-    if (data.debtPayments.length) await tx.insert(debtPayments).values(data.debtPayments)
+    for (const rows of chunks(data.persons)) tx.insert(persons).values(rows).run()
+    for (const rows of chunks(data.wallets)) tx.insert(wallets).values(rows).run()
+    for (const rows of chunks(data.settings)) tx.insert(settings).values(rows).run()
+    for (const rows of chunks(debtsIn)) tx.insert(debts).values(rows).run()
+    for (const rows of chunks(transactionsIn)) tx.insert(transactions).values(rows).run()
+    for (const rows of chunks(transfersOk)) tx.insert(transfers).values(rows).run()
+    for (const rows of chunks(recurringOk)) tx.insert(recurring).values(rows).run()
+    for (const rows of chunks(paymentsIn)) tx.insert(debtPayments).values(rows).run()
   })
   return {
     wallets: data.wallets.length,
-    transactions: data.transactions.length,
+    transactions: transactionsIn.length,
     persons: data.persons.length,
-    debts: data.debts.length,
+    debts: debtsIn.length,
   }
 }
 
