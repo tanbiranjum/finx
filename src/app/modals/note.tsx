@@ -64,7 +64,9 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
   const [photos, setPhotos] = useState(existing?.photos ?? [])
   const [color, setColor] = useState(existing?.color)
   const [pinned, setPinned] = useState(!!existing?.pinned)
-  const [picking, setPicking] = useState(false)
+  // The row above the toolbar.
+  const [panel, setPanel] = useState<'color' | 'format' | null>(null)
+  const toggle = (name: 'color' | 'format') => setPanel(panel === name ? null : name)
   const [style, setStyle] = useState<OnChangeStateEvent>()
   const editor = useRef<EnrichedTextInputInstance>(null)
 
@@ -274,7 +276,7 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
         {id === null ? null : <DeleteLink label={t.common.delete} onPress={remove} />}
       </ScrollView>
       <Footer>
-        {picking ? (
+        {panel === 'color' ? (
           <View style={styles.colors}>
             {[undefined, ...COLORS].map((c, i) => (
               <Press
@@ -291,21 +293,8 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
             ))}
           </View>
         ) : null}
-        <View style={styles.bar}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            style={[styles.tools, { backgroundColor: theme.backgroundElement }]}>
-            {tool(
-              'check',
-              'format-list-checks',
-              () => editor.current?.toggleCheckboxList(false),
-              style?.checkboxList.isActive,
-            )}
-            {tool('camera', 'camera-outline', () => addPhotos('camera'))}
-            {tool('library', 'image-outline', () => addPhotos('library'))}
-            {tool('color', 'palette-outline', () => setPicking(!picking), picking)}
+        {panel === 'format' ? (
+          <View style={[styles.tools, styles.format, { backgroundColor: theme.backgroundElement }]}>
             {tool('bold', 'format-bold', () => editor.current?.toggleBold(), style?.bold.isActive)}
             {tool('heading', 'format-size', () => editor.current?.toggleH2(), style?.h2.isActive)}
             {tool(
@@ -322,14 +311,30 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
             )}
             {tool('italic', 'format-italic', () => editor.current?.toggleItalic(), style?.italic.isActive)}
             {tool('underline', 'format-underline', () => editor.current?.toggleUnderline(), style?.underline.isActive)}
-          </ScrollView>
+          </View>
+        ) : null}
+        <View style={styles.bar}>
+          <View style={[styles.tools, styles.grow, { backgroundColor: theme.backgroundElement }]}>
+            {tool(
+              'check',
+              'format-list-checks',
+              () => editor.current?.toggleCheckboxList(false),
+              style?.checkboxList.isActive,
+            )}
+            {tool('camera', 'camera-outline', () => addPhotos('camera'))}
+            {tool('library', 'image-outline', () => addPhotos('library'))}
+            {tool('color', 'palette-outline', () => toggle('color'), panel === 'color')}
+            {tool('format', 'format-letter-case', () => toggle('format'), panel === 'format')}
+          </View>
           <Press
             onPress={save}
             disabled={empty}
             accessibilityRole="button"
             accessibilityState={{ disabled: empty }}
-            style={[styles.save, { backgroundColor: theme.accent, opacity: empty ? 0.5 : 1 }]}>
-            <ThemedText style={[styles.bold, { color: theme.onAccent }]}>{t.common.save}</ThemedText>
+            style={[styles.save, { backgroundColor: empty ? theme.backgroundSelected : theme.accent }]}>
+            <ThemedText style={[styles.bold, { color: empty ? theme.textSecondary : theme.onAccent }]}>
+              {t.notes.save}
+            </ThemedText>
           </Press>
         </View>
       </Footer>
@@ -368,7 +373,9 @@ const styles = StyleSheet.create({
   colors: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: Spacing.two },
   swatch: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', gap: Spacing.two },
-  tools: { flex: 1, borderRadius: Spacing.three },
-  tool: { width: 48, height: 52, borderRadius: Spacing.three, alignItems: 'center', justifyContent: 'center' },
+  tools: { flexDirection: 'row', borderRadius: Spacing.three },
+  format: { marginBottom: Spacing.two },
+  grow: { flex: 1 },
+  tool: { flex: 1, height: 52, borderRadius: Spacing.three, alignItems: 'center', justifyContent: 'center' },
   save: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 20, borderRadius: Spacing.three },
 })

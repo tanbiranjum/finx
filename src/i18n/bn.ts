@@ -824,7 +824,10 @@ export const bn: Strings = {
       italic: 'বাঁকা লেখা',
       underline: 'নিচে দাগ',
       color: 'রং',
+      format: 'লেখা সাজান',
     },
+    // Short, so the tools beside it have room.
+    save: 'সেভ',
     noColor: 'রং ছাড়া',
     colorName: (n) => `রং ${n}`,
     pin: 'সবার উপরে রাখুন',

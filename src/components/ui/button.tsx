@@ -46,8 +46,10 @@ export function Button({
     outline: { bg: 'transparent', fg: theme.text, border: theme.border },
     ghost: { bg: 'transparent', fg: theme.accent, border: 'transparent' },
   }
-  const c = palette[variant]
   const isDisabled = disabled || loading
+  // Grey, not see-through: faded text on a faded button cannot be read.
+  const off = disabled && !loading && variant !== 'ghost' && variant !== 'outline'
+  const c = off ? { ...palette[variant], bg: theme.backgroundSelected, fg: theme.textSecondary } : palette[variant]
 
   return (
     <Press
@@ -60,10 +62,10 @@ export function Button({
         {
           backgroundColor: c.bg,
           borderColor: c.border,
-          borderWidth: variant === 'outline' ? StyleSheet.hairlineWidth : 0,
+          borderWidth: variant === 'outline' ? 1 : 0,
         },
         fill && styles.fill,
-        isDisabled && { opacity: 0.5 },
+        isDisabled && !off && { opacity: 0.5 },
         style,
       ]}>
       {loading ? (
