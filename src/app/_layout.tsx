@@ -1,10 +1,10 @@
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { ActivityIndicator, StyleSheet } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
-import { AuthProvider } from '@/auth/auth-context'
+import { AuthProvider, useAuth } from '@/auth/auth-context'
 import { ConfirmProvider } from '@/components/confirm-dialog'
 import { LockOverlay } from '@/components/lock-overlay'
 import { NotificationRouter } from '@/components/notification-router'
@@ -35,74 +35,88 @@ function GateView({ message }: { message: string }) {
 
 function RootNavigator() {
   const t = useT()
+  const { status } = useAuth()
   // The navigator is ALWAYS mounted; LockOverlay covers it when locked so the
-  // current route + any in-progress form state survive a re-lock.
+  // current route + any in-progress form state survive a re-lock. While locked it is also
+  // hidden from screen readers, which could otherwise read the balance behind the lock.
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="wallet/[id]" options={{ headerShown: true, title: t.common.wallet }} />
-      <Stack.Screen name="transaction/[id]" options={{ headerShown: true, title: t.tx.title }} />
-      <Stack.Screen name="person/[id]" options={{ headerShown: true, title: t.people.title }} />
-      <Stack.Screen name="debt/[id]" options={{ headerShown: true, title: t.people.records }} />
-      <Stack.Screen name="recurring" options={{ headerShown: true, title: t.recurring.title }} />
-      <Stack.Screen name="categories" options={{ headerShown: true, title: t.category.title }} />
-      <Stack.Screen name="tools/index" options={{ headerShown: true, title: t.tools.title }} />
-      {TOOLS.map(({ key }) => (
-        <Stack.Screen key={key} name={`tools/${key}`} options={{ headerShown: true, title: t.tools.items[key].name }} />
-      ))}
-      <Stack.Screen name="reports" options={{ headerShown: true, title: t.reports.title }} />
-      <Stack.Screen
-        name="modals/transaction-form"
-        options={{ presentation: 'modal', headerShown: true, title: t.tx.new }}
-      />
-      <Stack.Screen
-        name="modals/category-form"
-        options={{ presentation: 'modal', headerShown: true, title: t.category.add }}
-      />
-      <Stack.Screen name="modals/record-form" options={{ presentation: 'modal', headerShown: true, title: '' }} />
-      <Stack.Screen
-        name="modals/amma-entry"
-        options={{ presentation: 'modal', headerShown: true, title: t.amma.spent }}
-      />
-      <Stack.Screen
-        name="modals/amma-list"
-        options={{ presentation: 'modal', headerShown: true, title: t.amma.list }}
-      />
-      <Stack.Screen
-        name="modals/reminder"
-        options={{ presentation: 'modal', headerShown: true, title: t.reminder.title }}
-      />
-      <Stack.Screen
-        name="modals/wallet-form"
-        options={{ presentation: 'modal', headerShown: true, title: t.wallets.newWallet }}
-      />
-      <Stack.Screen
-        name="modals/person-form"
-        options={{ presentation: 'modal', headerShown: true, title: t.people.new }}
-      />
-      <Stack.Screen
-        name="modals/debt-form"
-        options={{ presentation: 'modal', headerShown: true, title: t.people.lendBorrow }}
-      />
-      <Stack.Screen
-        name="modals/payment-form"
-        options={{ presentation: 'modal', headerShown: true, title: t.debt.record }}
-      />
-      <Stack.Screen
-        name="modals/transfer-form"
-        options={{ presentation: 'modal', headerShown: true, title: t.common.transfer }}
-      />
-      <Stack.Screen name="modals/receipt" options={{ presentation: 'modal', headerShown: true, title: t.tx.receipt }} />
-      <Stack.Screen
-        name="modals/recurring-form"
-        options={{ presentation: 'modal', headerShown: true, title: t.recurring.new }}
-      />
-      <Stack.Screen
-        name="modals/backup-password"
-        options={{ presentation: 'modal', headerShown: true, title: t.backup.password }}
-      />
-      <Stack.Screen name="modals/change-pin" options={{ presentation: 'modal', headerShown: true, title: t.pin.new }} />
-    </Stack>
+    <View style={styles.flex} importantForAccessibility={status === 'unlocked' ? 'auto' : 'no-hide-descendants'}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="wallet/[id]" options={{ headerShown: true, title: t.common.wallet }} />
+        <Stack.Screen name="transaction/[id]" options={{ headerShown: true, title: t.tx.title }} />
+        <Stack.Screen name="person/[id]" options={{ headerShown: true, title: t.people.title }} />
+        <Stack.Screen name="debt/[id]" options={{ headerShown: true, title: t.people.records }} />
+        <Stack.Screen name="recurring" options={{ headerShown: true, title: t.recurring.title }} />
+        <Stack.Screen name="categories" options={{ headerShown: true, title: t.category.title }} />
+        <Stack.Screen name="tools/index" options={{ headerShown: true, title: t.tools.title }} />
+        {TOOLS.map(({ key }) => (
+          <Stack.Screen
+            key={key}
+            name={`tools/${key}`}
+            options={{ headerShown: true, title: t.tools.items[key].name }}
+          />
+        ))}
+        <Stack.Screen name="reports" options={{ headerShown: true, title: t.reports.title }} />
+        <Stack.Screen
+          name="modals/transaction-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.tx.new }}
+        />
+        <Stack.Screen
+          name="modals/category-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.category.add }}
+        />
+        <Stack.Screen name="modals/record-form" options={{ presentation: 'modal', headerShown: true, title: '' }} />
+        <Stack.Screen
+          name="modals/amma-entry"
+          options={{ presentation: 'modal', headerShown: true, title: t.amma.spent }}
+        />
+        <Stack.Screen
+          name="modals/amma-list"
+          options={{ presentation: 'modal', headerShown: true, title: t.amma.list }}
+        />
+        <Stack.Screen
+          name="modals/reminder"
+          options={{ presentation: 'modal', headerShown: true, title: t.reminder.title }}
+        />
+        <Stack.Screen
+          name="modals/wallet-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.wallets.newWallet }}
+        />
+        <Stack.Screen
+          name="modals/person-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.people.new }}
+        />
+        <Stack.Screen
+          name="modals/debt-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.people.lendBorrow }}
+        />
+        <Stack.Screen
+          name="modals/payment-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.debt.record }}
+        />
+        <Stack.Screen
+          name="modals/transfer-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.common.transfer }}
+        />
+        <Stack.Screen
+          name="modals/receipt"
+          options={{ presentation: 'modal', headerShown: true, title: t.tx.receipt }}
+        />
+        <Stack.Screen
+          name="modals/recurring-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.recurring.new }}
+        />
+        <Stack.Screen
+          name="modals/backup-password"
+          options={{ presentation: 'modal', headerShown: true, title: t.backup.password }}
+        />
+        <Stack.Screen
+          name="modals/change-pin"
+          options={{ presentation: 'modal', headerShown: true, title: t.pin.new }}
+        />
+      </Stack>
+    </View>
   )
 }
 

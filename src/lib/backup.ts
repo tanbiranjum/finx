@@ -47,7 +47,9 @@ async function writeToFolder(dir: string, name: string, text: string): Promise<s
 
 /** Ask for the backup folder and remember it. False if the person cancels. */
 export async function pickBackupFolder(): Promise<boolean> {
-  const perm = await SAF.requestDirectoryPermissionsAsync(await getSetting(BACKUP_KEYS.dir))
+  // Start in Documents: Android opens its picker on a page where no folder can be chosen.
+  const start = (await getSetting(BACKUP_KEYS.dir)) || SAF.getUriForDirectoryInRoot('Documents')
+  const perm = await SAF.requestDirectoryPermissionsAsync(start)
   if (!perm.granted) return false
   await setSetting(BACKUP_KEYS.dir, perm.directoryUri)
   return true

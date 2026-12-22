@@ -20,6 +20,7 @@ import { useTheme } from '@/hooks/use-theme'
 import { runAutoBackup } from '@/lib/backup'
 import {
   LOCKED_KEY,
+  lockText,
   MIN_PASSWORD,
   makeKey,
   normalizePassword,
@@ -62,7 +63,9 @@ export default function BackupPassword() {
 
   const save = async () => {
     try {
-      await saveBackupKey(await makeKey(password))
+      const key = await makeKey(password)
+      await lockText('FinX', key) // never turn on a lock that does not work on this phone
+      await saveBackupKey(key)
     } catch {
       return setError(t.backup.notSet)
     }

@@ -10,6 +10,7 @@ import { detectFakeSms, FAKE_SMS_KEY } from '@/lib/fake-sms'
 import { notifyFakeSms, notifyTxImported, setupNotifications } from '@/lib/notifications'
 import { loadPreferences } from '@/lib/preferences'
 import { parseWithFormat, SMS_FORMAT, type SmsFormat } from '@/lib/sms-format'
+import { finishSms } from '../../modules/sms-listener'
 
 /** Settings key for the "auto-import bank SMS" toggle. */
 export const SMS_IMPORT_KEY = 'sms_import'
@@ -90,8 +91,9 @@ async function warnIfFake(sms: IncomingSms): Promise<void> {
 }
 
 /** Headless task entry (registered in index.js) for every SMS, also when the app is killed. */
-export async function smsImportTask(data: IncomingSms) {
+export async function smsImportTask({ startId, ...data }: IncomingSms & { startId?: number }) {
   await ensureMigrated().catch(() => {})
   // Each step stands alone: a failed one must not stop the next or crash the task.
   for (const step of [warnIfFake, importSms, () => runAutoBackup()]) await step(data).catch(() => {})
+  finishSms(startId)
 }

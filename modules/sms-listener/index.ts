@@ -16,4 +16,9 @@ export async function pbkdf2(password: string, saltBase64: string, rounds: numbe
   return SmsListener.pbkdf2(password, saltBase64, rounds);
 }
 
+/** Tell Android that the work for this SMS is done, so it does not stay awake for it. */
+export function finishSms(startId?: number) {
+  if (startId !== undefined) SmsListener?.finishSms(startId);
+}
+
 export default SmsListener;

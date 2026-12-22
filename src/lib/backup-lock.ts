@@ -36,7 +36,9 @@ export function isLockedFile(x: unknown): x is LockedFile {
 
 async function decrypt(file: LockedFile, key: string): Promise<string> {
   const aes = await AESEncryptionKey.import(key, 'hex')
-  return new TextDecoder().decode(await aesDecryptAsync(AESSealedData.fromCombined(file.data), aes))
+  // Bytes, not text: the types allow base64 text here, but on Android it throws.
+  const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))
+  return new TextDecoder().decode(await aesDecryptAsync(AESSealedData.fromCombined(bytes), aes))
 }
 
 /** Lock a text, then open it again in memory to prove the file will work. */

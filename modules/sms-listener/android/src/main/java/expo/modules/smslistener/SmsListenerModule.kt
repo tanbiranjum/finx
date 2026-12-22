@@ -29,6 +29,8 @@ class SmsListenerModule : Module() {
     OnStopObserving { unregisterReceiver() }
     OnDestroy { unregisterReceiver() }
 
+    Function("finishSms") { startId: Int -> SmsHeadlessTaskService.finish(startId) }
+
     AsyncFunction("pbkdf2") { password: String, salt: String, rounds: Int ->
       pbkdf2(password, Base64.decode(salt, Base64.DEFAULT), rounds)
     }

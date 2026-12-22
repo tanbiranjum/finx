@@ -45,10 +45,10 @@ export async function setupNotifications(lang: Lang): Promise<void> {
   }
 
   await Notifications.setNotificationCategoryAsync(SMS_TX_CATEGORY, [
-    // View opens the app to the transaction; Undo deletes without leaving the
-    // notification shade (only runs while JS is alive — a killed app opens first).
+    // Undo opens the app too. In a closed app Android keeps only the last tapped button,
+    // so a second Undo would silently cancel the first.
     { identifier: ACTION_VIEW, buttonTitle: t.view, options: { opensAppToForeground: true } },
-    { identifier: ACTION_UNDO, buttonTitle: t.undo, options: { opensAppToForeground: false, isDestructive: true } },
+    { identifier: ACTION_UNDO, buttonTitle: t.undo, options: { opensAppToForeground: true, isDestructive: true } },
   ])
 }
 

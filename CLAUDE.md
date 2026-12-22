@@ -23,6 +23,8 @@ bun run db:generate    # generate a migration after editing src/db/schema.ts
 - `bun run test` runs `src/db/repo.test.js`, `src/lib/format.test.js` (money, dates, Bangla text, color contrast), `src/lib/backup.test.js` (weekly backup, backup password, fake SMS rule), `src/lib/budget.test.js` (safe today, meter, fiscal year, fees), `src/lib/deshi.test.js` (khata, taught SMS, shared costs, month story, tool form labels) and `src/lib/quick.test.js` (one-line entry, Bangla number words, shops in SMS). It passes `--isolate`, which plain `bun test` does not, and the files fail without it. The first runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun run test -t "name"`. They are `.js` because `@types/bun` is not installed.
 - Do not run `reset-project`. It is the Expo starter script and it moves or deletes `src/`.
 - `/android` and `/ios` are generated and gitignored. Make native changes in `app.json` or `modules/`.
+- A local Android build needs `ANDROID_HOME` (Homebrew: `/opt/homebrew/share/android-commandlinetools`), platform 36, build tools 35 and 36, NDK 27.1 and Java 17. Run `bunx expo prebuild --platform android --no-install` after changing `app.json` or `plugins/`, then `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a` in `android/`.
+- Test on a real Android build before a release. The web version and the test mocks accept things Android refuses, for example `AESSealedData.fromCombined` takes only bytes there.
 - A release bump changes `version` in both `app.json` and `package.json`, plus `android.versionCode` in `app.json`.
 
 ## Architecture
@@ -63,6 +65,8 @@ Rules that keep money correct:
 
 Code reached from these handlers cannot use React context or hooks.
 
+`smsImportTask` must end with `finishSms(startId)`. React Native 0.85 does not register the module that reports a finished task, so without it the service stays awake for 30 seconds and Android can deliver the same SMS twice. The Undo button on the notification must open the app, because a closed app only gets the last tapped button.
+
 To support a new bank, add a parser in `src/lib/sms-parser.ts`, then extend `BankId` and `BANKS` in `src/lib/banks.ts`. `senderAliases` must be uppercase letters only, because senders are normalized that way before matching. Supported now: City Bank, Standard Chartered, bKash. People can also teach a format (`src/lib/sms-format.ts`, Tools). Those are `records` of kind `sms_format`, are tried when the built-in parser finds nothing, must have the same signal words (credited, failed and so on), and link to a wallet as `own:<SENDER>`. A phone number is never accepted as a sender. A wallet links to a bank through `wallets.smsSender`, which holds the bank id, not the raw sender name.
 
 `_layout.tsx` also mounts UI-less components: `SmsImporter` (asks for permissions only), `RecurringRunner` (posts due recurring rules on launch and on return to the foreground), and `NotificationRouter` (View and Undo on SMS notifications).
@@ -91,4 +95,5 @@ The PIN is optional. Its salted hash is in SecureStore, not SQLite, so it is not
 - Extra features are tools: add them to `TOOLS` in `src/lib/tools.ts` with a group, a screen at `src/app/tools/<key>.tsx`, and texts under `tools.items`. Build the screens from `src/components/ui/kit.tsx`. Add and edit forms of tool records come from `RECORD_FORMS` in `src/lib/record-forms.ts`, shown by `modals/record-form`. A record with its own page is that tool's screen with `?id=`: set `page: true`, so deleting it leaves the page too. Shared costs are split with `splitAmount` (`src/lib/split.ts`), which never loses a poisha.
 - Use `useToday()` for anything that depends on the date. React Compiler caches a `Date.now()` made during render.
 - Receipts are stored as paths relative to the document directory. Load them with `resolveReceipt()`. Avatars are stored as absolute paths, so they can break after a reinstall. Backups contain only the database rows, not the image files.
+- `plugins/with-text-width.js` stops Android 15 and newer from dropping the last word of Bangla text. Check Bangla on such a phone after a React Native upgrade.
 - React Compiler is enabled in `app.json`.

@@ -42,7 +42,13 @@ mock.module('../../modules/sms-listener', () => ({
 mock.module('expo-crypto', () => ({
   getRandomBytes: (n) => new Uint8Array(node.randomBytes(n)),
   AESEncryptionKey: { import: async (hex) => Buffer.from(hex, 'hex') },
-  AESSealedData: { fromCombined: (b64) => Buffer.from(b64, 'base64') },
+  AESSealedData: {
+    // As on Android: only bytes. The library's types and its web version also allow base64 text.
+    fromCombined: (bytes) => {
+      if (!(bytes instanceof Uint8Array)) throw new Error('Cannot cast String to ByteArray')
+      return Buffer.from(bytes)
+    },
+  },
   aesEncryptAsync: async (bytes, key) => {
     const iv = node.randomBytes(12)
     const c = node.createCipheriv('aes-256-gcm', key, iv)
