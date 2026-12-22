@@ -1,12 +1,12 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { type Href, useRouter } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
-
+import { StyleSheet, View } from 'react-native'
 import { Card, Hint, Label, Page, Row } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { useTools } from '@/hooks/use-tools'
-import { TOOL_GROUPS, TOOLS } from '@/lib/tools'
+import { HOME_TOOLS, TOOL_GROUPS, TOOLS } from '@/lib/tools'
 
 export default function ToolsScreen() {
   const theme = useTheme()
@@ -32,18 +32,20 @@ export default function ToolsScreen() {
                   subtitle={hint}
                   onPress={() => router.push(`/tools/${tool.key}` as Href)}
                   right={
-                    <Pressable
-                      onPress={() => toggle(tool.key, !on)}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: on }}
-                      accessibilityLabel={t.tools.pin(name)}
-                      style={styles.pin}>
-                      <MaterialCommunityIcons
-                        name={on ? 'star' : 'star-outline'}
-                        size={24}
-                        color={on ? theme.accent : theme.textSecondary}
-                      />
-                    </Pressable>
+                    HOME_TOOLS.includes(tool.key) ? undefined : (
+                      <Press
+                        onPress={() => toggle(tool.key, !on)}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: on }}
+                        accessibilityLabel={t.tools.pin(name)}
+                        style={styles.pin}>
+                        <MaterialCommunityIcons
+                          name={on ? 'star' : 'star-outline'}
+                          size={24}
+                          color={on ? theme.accent : theme.textSecondary}
+                        />
+                      </Press>
+                    )
                   }
                 />
               )

@@ -1,11 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-import * as Haptics from 'expo-haptics'
 import type { BottomTabBarProps } from 'expo-router/build/react-navigation/bottom-tabs/types'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-
 import { ThemedText } from '@/components/themed-text'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -40,7 +39,7 @@ function TabItem({
   )
 
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       style={styles.tab}
       hitSlop={6}
@@ -55,7 +54,7 @@ function TabItem({
       <ThemedText type="small" numberOfLines={1} style={[styles.label, { color, fontWeight: focused ? '700' : '500' }]}>
         {label}
       </ThemedText>
-    </Pressable>
+    </Press>
   )
 }
 
@@ -90,7 +89,6 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
         const focused = state.index === index
 
         const onPress = () => {
-          if (Platform.OS !== 'web') Haptics.selectionAsync()
           const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
           if (!focused && !event.defaultPrevented) navigation.navigate(route.name)
         }

@@ -93,6 +93,14 @@ export const RECORD_FORMS = {
   cow_cost: {
     fields: [amount, { key: 'what', type: 'choice', options: ['cow', 'feed', 'carry', 'butcher', 'more'] }, date],
   },
+  bazar: {
+    fields: [
+      name,
+      { key: 'qty', type: 'decimal', optional: true },
+      { key: 'unit', type: 'choice', options: ['kg', 'piece', 'litre', 'hali', 'dozen'] },
+      { ...amount, optional: true },
+    ],
+  },
   price: {
     fields: [
       name,

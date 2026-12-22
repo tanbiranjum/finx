@@ -157,6 +157,17 @@ export function parsePrice(input: string): { name: string; amount: number; qty?:
   return { name: note, amount }
 }
 
+/**
+ * One line of the bazar list. A number is a price only next to "tk", or at the end after an amount
+ * ("egg 1 dozen 145"). Otherwise the line stays as typed: "2 packet noodles" does not cost ৳2.
+ */
+export function parseBazar(line: string): { name: string; amount: number; qty?: number; unit?: string } {
+  const { name, amount, qty, unit } = parsePrice(line)
+  const priced = /৳|টাকা|\b(tk|taka)\b/i.test(line) || (unit && /\d$/.test(asciiDigits(line.trim())))
+  if (!name || (amount && !priced)) return { name: line.trim(), amount: 0 }
+  return { name, amount, ...(qty && unit && { qty: Number(asciiDigits(qty).replace(',', '.')), unit }) }
+}
+
 type Row = {
   walletId: number
   type: Type

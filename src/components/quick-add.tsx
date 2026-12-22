@@ -1,9 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { ThemedText } from '@/components/themed-text'
+import { Icon } from '@/components/ui/icon'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { addRecord, addTransaction, deleteTransaction } from '@/db/repo'
@@ -70,20 +71,20 @@ export function QuickAdd({ entries, rules }: { entries: Transaction[]; rules: Re
         />
         {text.trim() ? (
           <>
-            <Pressable
+            <Press
               onPress={keep}
               accessibilityRole="button"
               accessibilityLabel={t.notes.keep}
               style={[styles.go, { backgroundColor: theme.backgroundSelected }]}>
               <MaterialCommunityIcons name="note-plus-outline" size={22} color={theme.text} />
-            </Pressable>
-            <Pressable
+            </Press>
+            <Press
               onPress={submit}
               accessibilityRole="button"
               accessibilityLabel={t.common.next}
               style={[styles.go, { backgroundColor: theme.accent }]}>
               <MaterialCommunityIcons name="arrow-right" size={22} color={theme.onAccent} />
-            </Pressable>
+            </Press>
           </>
         ) : null}
       </View>
@@ -93,7 +94,7 @@ export function QuickAdd({ entries, rules }: { entries: Transaction[]; rules: Re
           <ThemedText type="small" style={styles.flex}>
             {t.quick.added(added.label)}
           </ThemedText>
-          <Pressable
+          <Press
             onPress={async () => {
               setAdded(null)
               await deleteTransaction(added.id)
@@ -103,20 +104,24 @@ export function QuickAdd({ entries, rules }: { entries: Transaction[]; rules: Re
             <ThemedText type="smallBold" themeColor="accent">
               {t.notifications.undo}
             </ThemedText>
-          </Pressable>
+          </Press>
         </View>
       ) : common.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView
+          horizontal
+          keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}>
           {common.map((e) => (
-            <Pressable
+            <Press
               key={e.id}
               onPress={() => repeat(e)}
               accessibilityRole="button"
               accessibilityLabel={t.quick.addAgain(labelOf(e))}
               style={[styles.chip, { backgroundColor: theme.backgroundElement }]}>
-              <MaterialCommunityIcons name={categories.icon(e.category)} size={18} color={theme.accent} />
+              <Icon name={categories.icon(e.category)} size={18} color={theme.accent} />
               <ThemedText type="smallBold">{labelOf(e)}</ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </ScrollView>
       ) : null}

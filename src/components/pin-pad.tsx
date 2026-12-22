@@ -1,10 +1,10 @@
 import * as Haptics from 'expo-haptics'
 import { useCallback, useState } from 'react'
-import { Animated, Pressable, StyleSheet, View } from 'react-native'
+import { Animated, StyleSheet, View } from 'react-native'
 
 import { useReducedMotion } from 'react-native-reanimated'
-
 import { ThemedText } from '@/components/themed-text'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -57,12 +57,10 @@ export function PinPad({ title, subtitle, pinLength = 4, onComplete, footer }: P
     (key: string) => {
       if (busy) return
       if (key === 'del') {
-        Haptics.selectionAsync()
         setEntry((e) => e.slice(0, -1))
         return
       }
       if (key === '' || entry.length >= pinLength) return
-      Haptics.selectionAsync()
       const next = entry + key
       setEntry(next)
       if (next.length === pinLength) submit(next)
@@ -97,19 +95,19 @@ export function PinPad({ title, subtitle, pinLength = 4, onComplete, footer }: P
           key === '' ? (
             <View key={i} style={styles.key} />
           ) : (
-            <Pressable
+            <Press
               key={i}
               onPress={() => press(key)}
               accessibilityRole="button"
               accessibilityLabel={key === 'del' ? t.pin.deleteKey : undefined}
-              style={({ pressed }) => [
+              style={[
                 styles.key,
                 key !== 'del' && {
-                  backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
+                  backgroundColor: theme.backgroundElement,
                 },
               ]}>
               <ThemedText style={styles.keyLabel}>{key === 'del' ? '⌫' : f.digits(key)}</ThemedText>
-            </Pressable>
+            </Press>
           ),
         )}
       </View>

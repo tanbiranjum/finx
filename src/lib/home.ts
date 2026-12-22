@@ -2,6 +2,16 @@ import { splitAmount } from '@/lib/split'
 
 /** Bazar prices: what one kilo, piece or litre cost. */
 export type Purchase = { name: string; qty: number; unit: string }
+/** One line of the bazar list. Its price is in `amount`. */
+export type BazarItem = { name: string; qty?: number; unit?: string; done?: boolean }
+
+/** "ডিম ১ ডজন, চাল ৫ কেজি" as separate lines. The comma inside 1,200 does not split. */
+export const bazarLines = (text: string) =>
+  text
+    .split(/\n|,(?![\d০-৯])|(?<![\d০-৯]),/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+
 type PriceRow = { id: number; amount: number; date: number; data: Purchase }
 
 export const unitPrice = (amount: number, qty: number) => (qty > 0 ? Math.round(amount / qty) : 0)

@@ -3,7 +3,7 @@ import { Platform } from 'react-native'
 
 import { type Lang, strings } from '@/i18n'
 import type { FakeSms } from './fake-sms'
-import { formatMoney, localDigits } from './format'
+import { formatMoney, localDigits, shortMoney } from './format'
 
 /** Category whose two action buttons appear on auto-imported SMS transactions. */
 export const SMS_TX_CATEGORY = 'sms_tx'
@@ -95,5 +95,24 @@ export async function notifyFakeSms({ amount, number, brand }: FakeSms, lang: La
       data: { warning: true },
     },
     trigger: { channelId: WARNING_CHANNEL },
+  })
+}
+
+/** A category budget is nearly used up, or was passed. */
+export async function notifyBudget(
+  input: { name: string; level: number; spent: number; limit: number },
+  currency: string,
+  lang: Lang,
+): Promise<void> {
+  const t = strings(lang).budget
+  const money = (minor: number) => shortMoney(formatMoney(minor, currency, lang))
+  const { name, spent, limit } = input
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: input.level === 100 ? t.alertOver(name, money(spent - limit)) : t.alertNear(name, money(limit - spent)),
+      body: t.used(money(spent), money(limit)),
+      data: { budget: true },
+    },
+    trigger: null,
   })
 }

@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 import { useAuth } from '@/auth/auth-context'
 import { verifyPin } from '@/auth/secure'
 import { PinPad } from '@/components/pin-pad'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Press } from '@/components/ui/press'
 import { useT } from '@/hooks/use-preferences'
 
 type Step = 'current' | 'new' | 'confirm'
@@ -61,11 +62,11 @@ export default function ChangePin() {
         onComplete={handle}
         footer={
           step === 'current' && biometricAvailable ? (
-            <Pressable onPress={handleForgot} hitSlop={12}>
+            <Press onPress={handleForgot} hitSlop={12}>
               <ThemedText type="link" themeColor="accent">
                 {t.pin.forgotBiometric}
               </ThemedText>
-            </Pressable>
+            </Press>
           ) : null
         }
       />

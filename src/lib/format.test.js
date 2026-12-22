@@ -11,6 +11,38 @@ const { WALLET_COLORS, EXPENSE_CATEGORIES, INCOME_CATEGORIES } = await import('.
 const { en } = await import('../i18n/en')
 const { bn } = await import('../i18n/bn')
 
+const { walletIcon, walletKind } = await import('./wallet-kind')
+const { reportHtml } = await import('./report')
+const { shortMoney } = await import('./format')
+
+test('wallet kind is guessed from the name and SMS, and the choice wins', () => {
+  const kind = (name, more) => walletKind({ name, icon: 'wallet', smsSender: null, ...more })
+  for (const name of ['bKash', 'বিকাশ', 'Nagad', 'রকেট', 'উপায়']) expect(kind(name), name).toBe('mobile')
+  for (const name of ['City Bank', 'ব্যাংক এশিয়া', 'Visa card']) expect(kind(name), name).toBe('bank')
+  for (const name of ['Cash', 'নগদ টাকা', 'নগদ', 'Pocket']) expect(kind(name), name).toBe('cash')
+  expect(kind('Amar', { smsSender: 'bkash' })).toBe('mobile')
+  expect(kind('Amar', { smsSender: 'own:NAGAD' })).toBe('mobile')
+  expect(kind('Amar', { smsSender: 'citybank' })).toBe('bank')
+  expect(kind('Amar', { icon: 'bank' })).toBe('bank')
+  expect(kind('bKash', { kind: 'cash' })).toBe('cash')
+})
+
+test('a note cannot put its own code into the PDF page', () => {
+  const html = reportHtml({
+    title: 'T',
+    period: 'P',
+    tables: [{ rows: [['<img src=x onerror=1>', '৳5 & "up"']] }, { title: 'Empty', rows: [] }],
+  })
+  expect(html).not.toContain('<img')
+  expect(html).toContain('&lt;img src=x onerror=1&gt;')
+  expect(html).toContain('৳5 &amp; &quot;up&quot;')
+  expect(html).not.toContain('Empty')
+})
+
+test('short money', () => {
+  expect(['৳1,200.00', '৳১,২০০.০০', '৳5.50'].map(shortMoney)).toEqual(['৳1,200', '৳১,২০০', '৳5.50'])
+})
+
 describe('money', () => {
   test.each([
     [12456000, 'BDT', '৳1,24,560.00', '৳১,২৪,৫৬০.০০'],
@@ -104,9 +136,36 @@ describe('text contrast is at least 4.5', () => {
       })
     }
   }
+  // Icons need 3 to 1. Their box is 15% of the same color.
+  test('Home button icons', () => {
+    const mix = (fg, bg, part) =>
+      `#${[1, 3, 5]
+        .map((i) =>
+          Math.round(
+            Number.parseInt(fg.slice(i, i + 2), 16) * part + Number.parseInt(bg.slice(i, i + 2), 16) * (1 - part),
+          ),
+        )
+        .map((n) => n.toString(16).padStart(2, '0'))
+        .join('')}`
+    for (const modes of Object.values(Colors))
+      for (const c of Object.values(modes)) {
+        for (const tint of ['red', 'green', 'blue', 'teal', 'orange', 'violet', 'pink', 'grey'])
+          expect(contrast(c[tint], mix(c[tint], c.background, 0.15)), tint).toBeGreaterThanOrEqual(3)
+        for (const type of ['income', 'expense'])
+          expect(contrast(c.text, mix(c[type], c.background, 0.14)), type).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(c.warning, c.backgroundElement)).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(c.heroAccent, mix('#ffffff', c.hero, 0.12))).toBeGreaterThanOrEqual(4.5)
+      }
+  })
   test('wallet cards', () => {
     for (const bg of [...WALLET_COLORS, '#777777', '#808080']) {
       expect(contrast(readableOn(bg), bg), bg).toBeGreaterThanOrEqual(4.5)
     }
   })
+})
+
+test('a wallet with the default icon shows its kind, a chosen icon stays', () => {
+  const icon = (name, icon = 'wallet') => walletIcon({ name, icon, smsSender: null })
+  expect([icon('Cash'), icon('City Bank'), icon('bKash')]).toEqual(['cash', 'bank', 'cellphone'])
+  expect(icon('bKash', 'safe')).toBe('safe')
 })

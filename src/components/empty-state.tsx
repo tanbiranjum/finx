@@ -1,8 +1,7 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { StyleSheet, View } from 'react-native'
-
 import { ThemedText } from '@/components/themed-text'
 import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
 import { Spacing } from '@/constants/theme'
 import { useTheme } from '@/hooks/use-theme'
 import type { WalletIconName } from '@/lib/categories'
@@ -20,7 +19,7 @@ export function EmptyState({ icon, title, message, actionLabel, onAction }: Prop
   return (
     <View style={styles.container}>
       <View style={[styles.iconWrap, { backgroundColor: theme.backgroundElement }]}>
-        <MaterialCommunityIcons name={icon} size={44} color={theme.accent} />
+        <Icon name={icon} size={44} color={theme.accent} />
       </View>
       <ThemedText type="subtitle" style={styles.title}>
         {title}

@@ -1,10 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useState } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-
 import { ThemedText } from '@/components/themed-text'
 import { Button } from '@/components/ui/button'
 import { IconButton, Label } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -47,7 +47,7 @@ export function DateField({ label, value, onChange, optional }: Props) {
   return (
     <View>
       <Label>{label}</Label>
-      <Pressable
+      <Press
         onPress={show}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value === null ? t.common.noDate : f.date(value)}`}
@@ -56,7 +56,7 @@ export function DateField({ label, value, onChange, optional }: Props) {
           {value === null ? t.common.noDate : f.date(value)}
         </ThemedText>
         <MaterialCommunityIcons name="calendar" size={22} color={theme.textSecondary} />
-      </Pressable>
+      </Press>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
@@ -80,7 +80,7 @@ export function DateField({ label, value, onChange, optional }: Props) {
                 date === null ? (
                   <View key={`blank-${i}`} style={styles.cell} />
                 ) : (
-                  <Pressable
+                  <Press
                     key={date}
                     onPress={() => pick(date)}
                     accessibilityRole="button"
@@ -90,7 +90,7 @@ export function DateField({ label, value, onChange, optional }: Props) {
                     <ThemedText style={{ color: date === chosen ? theme.onAccent : theme.text }}>
                       {f.digits(new Date(date).getDate())}
                     </ThemedText>
-                  </Pressable>
+                  </Press>
                 ),
               )}
             </ScrollView>

@@ -14,6 +14,8 @@ import { ThemedView } from '@/components/themed-view'
 import { TransactionRow } from '@/components/transaction-row'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
+import { Icon } from '@/components/ui/icon'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
@@ -21,9 +23,9 @@ import { transactions, wallets } from '@/db/schema'
 import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import type { WalletIconName } from '@/lib/categories'
 import { bounds, dayLabel, type Gran, groupByDay, periodLabel, shiftAnchor } from '@/lib/date-range'
 import { searchedAmount } from '@/lib/quick'
+import { walletIcon } from '@/lib/wallet-kind'
 
 type Filter = 'all' | 'income' | 'expense'
 
@@ -53,9 +55,7 @@ export default function ActivityScreen() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
 
-  const { data: walletList } = useLiveQuery(
-    db.select({ id: wallets.id, name: wallets.name, color: wallets.color, icon: wallets.icon }).from(wallets),
-  )
+  const { data: walletList } = useLiveQuery(db.select().from(wallets))
 
   const { data, updatedAt } = useLiveQuery(
     db
@@ -127,23 +127,23 @@ export default function ActivityScreen() {
               style={styles.searchInput}
             />
             {query.length ? (
-              <Pressable
+              <Press
                 onPress={() => setQuery('')}
                 hitSlop={16}
                 accessibilityRole="button"
                 accessibilityLabel={t.activity.clearSearch}>
                 <MaterialCommunityIcons name="close-circle" size={16} color={theme.textSecondary} />
-              </Pressable>
+              </Press>
             ) : null}
           </View>
 
-          <Pressable
+          <Press
             onPress={() => setFilterOpen(true)}
             accessibilityLabel={t.activity.filter}
             style={[styles.filterBtn, { backgroundColor: theme.backgroundElement }]}>
             <MaterialCommunityIcons name="filter-variant" size={20} color={theme.text} />
             {filterActive ? <View style={[styles.filterDot, { backgroundColor: theme.expense }]} /> : null}
-          </Pressable>
+          </Press>
         </View>
 
         {searching ? (
@@ -152,29 +152,29 @@ export default function ActivityScreen() {
           </ThemedText>
         ) : (
           <View style={styles.topRow}>
-            <Pressable onPress={() => setPickerOpen(true)} style={styles.period}>
+            <Press onPress={() => setPickerOpen(true)} style={styles.period}>
               <ThemedText type="default" style={{ fontWeight: '700' }}>
                 {periodLabel(gran, anchor, f.lang)}
               </ThemedText>
               <MaterialCommunityIcons name="menu-down" size={18} color={theme.textSecondary} />
-            </Pressable>
+            </Press>
             <View style={styles.flex} />
-            <Pressable
+            <Press
               onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, -1))}
               accessibilityLabel={t.common.previous}
               disabled={!canStep}
               hitSlop={6}
               style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
               <MaterialCommunityIcons name="chevron-left" size={22} color={theme.text} />
-            </Pressable>
-            <Pressable
+            </Press>
+            <Press
               onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, 1))}
               accessibilityLabel={t.common.next}
               disabled={!canStep}
               hitSlop={6}
               style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
               <MaterialCommunityIcons name="chevron-right" size={22} color={theme.text} />
-            </Pressable>
+            </Press>
           </View>
         )}
 
@@ -182,6 +182,7 @@ export default function ActivityScreen() {
         {(walletList ?? []).length > 1 || category ? (
           <View style={styles.chipsRow}>
             <ScrollView
+              keyboardShouldPersistTaps="handled"
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.chips}
@@ -189,36 +190,39 @@ export default function ActivityScreen() {
               {(walletList ?? []).map((w) => {
                 const active = walletIds.includes(w.id)
                 return (
-                  <Pressable
+                  <Press
                     key={w.id}
                     onPress={() => toggleWallet(w.id)}
                     style={[
                       styles.chip,
                       { backgroundColor: theme.backgroundElement, borderColor: active ? w.color : 'transparent' },
                     ]}>
-                    <MaterialCommunityIcons name={w.icon as WalletIconName} size={16} color={w.color} />
+                    <Icon name={walletIcon(w)} size={16} color={w.color} />
                     <ThemedText type="small" style={{ fontWeight: '600' }}>
                       {w.name}
                     </ThemedText>
-                  </Pressable>
+                  </Press>
                 )
               })}
               {category ? (
-                <Pressable
+                <Press
                   onPress={() => setCategory(null)}
                   style={[styles.chip, { backgroundColor: theme.backgroundElement, borderColor: theme.accent }]}>
                   <ThemedText type="small" style={{ fontWeight: '600' }}>
                     {categories.label(category)}
                   </ThemedText>
                   <MaterialCommunityIcons name="close" size={14} color={theme.textSecondary} />
-                </Pressable>
+                </Press>
               ) : null}
             </ScrollView>
           </View>
         ) : null}
       </SafeAreaView>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}>
         {/* income / expense for the period + reports shortcut */}
         <View style={styles.summary}>
           <View style={styles.summaryGroup}>
@@ -235,13 +239,13 @@ export default function ActivityScreen() {
               <Money value={-spent} themeColor="expense" type="smallBold" />
             </View>
           </View>
-          <Pressable
+          <Press
             onPress={() => router.push('/reports')}
             accessibilityLabel={t.activity.reports}
             hitSlop={14}
             style={[styles.insights, { backgroundColor: theme.backgroundElement }]}>
             <MaterialCommunityIcons name="chart-box-outline" size={22} color={theme.accent} />
-          </Pressable>
+          </Press>
         </View>
 
         {!updatedAt ? null : rows.length === 0 ? (
@@ -305,7 +309,7 @@ export default function ActivityScreen() {
             </ThemedText>
             <View style={styles.segment}>
               {(['all', 'income', 'expense'] as Filter[]).map((k) => (
-                <Pressable
+                <Press
                   key={k}
                   onPress={() => setFilter(k)}
                   style={[styles.segmentItem, { backgroundColor: filter === k ? theme.accent : theme.background }]}>
@@ -314,15 +318,18 @@ export default function ActivityScreen() {
                     style={{ color: filter === k ? theme.onAccent : theme.text, fontWeight: '700' }}>
                     {typeLabel[k]}
                   </ThemedText>
-                </Pressable>
+                </Press>
               ))}
             </View>
 
             <ThemedText type="small" themeColor="textSecondary" style={styles.menuTitle}>
               {t.common.category}
             </ThemedText>
-            <ScrollView style={styles.catScroll} contentContainerStyle={styles.catWrap}>
-              <Pressable
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              style={styles.catScroll}
+              contentContainerStyle={styles.catWrap}>
+              <Press
                 onPress={() => setCategory(null)}
                 style={[styles.catChip, { backgroundColor: category === null ? theme.accent : theme.background }]}>
                 <ThemedText
@@ -330,9 +337,9 @@ export default function ActivityScreen() {
                   style={{ color: category === null ? theme.onAccent : theme.text, fontWeight: '600' }}>
                   {t.common.all}
                 </ThemedText>
-              </Pressable>
+              </Press>
               {allCategories.map((c) => (
-                <Pressable
+                <Press
                   key={c.key}
                   onPress={() => setCategory(c.key)}
                   style={[
@@ -341,25 +348,21 @@ export default function ActivityScreen() {
                       backgroundColor: category === c.key ? theme.accent : theme.background,
                     },
                   ]}>
-                  <MaterialCommunityIcons
-                    name={c.icon}
-                    size={14}
-                    color={category === c.key ? theme.onAccent : theme.textSecondary}
-                  />
+                  <Icon name={c.icon} size={14} color={category === c.key ? theme.onAccent : theme.textSecondary} />
                   <ThemedText
                     type="small"
                     style={{ color: category === c.key ? theme.onAccent : theme.text, fontWeight: '600' }}>
                     {categories.label(c.key)}
                   </ThemedText>
-                </Pressable>
+                </Press>
               ))}
             </ScrollView>
 
-            <Pressable onPress={() => setFilterOpen(false)} style={[styles.doneBtn, { backgroundColor: theme.accent }]}>
+            <Press onPress={() => setFilterOpen(false)} style={[styles.doneBtn, { backgroundColor: theme.accent }]}>
               <ThemedText type="default" style={{ color: theme.onAccent, fontWeight: '700' }}>
                 {t.common.done}
               </ThemedText>
-            </Pressable>
+            </Press>
           </Pressable>
         </Pressable>
       </Modal>

@@ -17,7 +17,8 @@ export function NotificationRouter() {
 
   useEffect(() => {
     async function handle(response: Notifications.NotificationResponse) {
-      const txId = response.notification.request.content.data?.txId
+      const { txId, budget } = response.notification.request.content.data ?? {}
+      if (budget === true) router.push('/tools/budget')
       if (typeof txId !== 'number') return
       const identifier = response.notification.request.identifier
 

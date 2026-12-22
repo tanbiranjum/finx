@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-
 import { ThemedText } from '@/components/themed-text'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { usePreferences, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -62,21 +62,19 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
             <View style={styles.actions}>
               {opts?.info ? null : (
-                <Pressable
-                  onPress={() => close(false)}
-                  style={[styles.btn, { backgroundColor: theme.backgroundSelected }]}>
+                <Press onPress={() => close(false)} style={[styles.btn, { backgroundColor: theme.backgroundSelected }]}>
                   <ThemedText style={[styles.btnText, simple && styles.large]}>
                     {opts?.cancelLabel ?? t.common.cancel}
                   </ThemedText>
-                </Pressable>
+                </Press>
               )}
-              <Pressable
+              <Press
                 onPress={() => close(true)}
                 style={[styles.btn, { backgroundColor: destructive ? theme.expense : theme.accent }]}>
                 <ThemedText style={[styles.btnText, simple && styles.large, { color: theme.onAccent }]}>
                   {opts?.confirmLabel ?? (opts?.info ? t.common.ok : t.common.delete)}
                 </ThemedText>
-              </Pressable>
+              </Press>
             </View>
           </Pressable>
         </Pressable>

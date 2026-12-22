@@ -2,12 +2,14 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
 import type { ComponentProps, ReactNode } from 'react'
-import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
+import { SwitchRow } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { setSetting } from '@/db/repo'
@@ -39,7 +41,7 @@ function Row({
 }) {
   const theme = useTheme()
   return (
-    <Pressable style={styles.row} onPress={onPress} accessibilityRole="button">
+    <Press style={styles.row} onPress={onPress} accessibilityRole="button">
       <View style={styles.rowLabel}>
         <MaterialCommunityIcons name={icon} size={20} color={theme.text} />
         <ThemedText type="default" style={styles.shrink}>
@@ -54,7 +56,7 @@ function Row({
         ) : null}
         <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
       </View>
-    </Pressable>
+    </Press>
   )
 }
 
@@ -123,20 +125,12 @@ export function BackupCard({ children }: { children?: ReactNode }) {
       <ThemedView type="backgroundElement" style={styles.card}>
         {Platform.OS === 'android' ? (
           <>
-            <View style={styles.row}>
-              <View style={styles.text}>
-                <ThemedText type="default">{t.backup.weekly}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {!weekly ? t.backup.weeklyHint : lastAt ? t.backup.last(f.date(lastAt)) : t.backup.none}
-                </ThemedText>
-              </View>
-              <Switch
-                value={weekly}
-                onValueChange={(on) => (on ? startWeekly() : setSetting(BACKUP_KEYS.auto, '0'))}
-                trackColor={{ true: theme.accent }}
-                accessibilityLabel={t.backup.weekly}
-              />
-            </View>
+            <SwitchRow
+              title={t.backup.weekly}
+              subtitle={!weekly ? t.backup.weeklyHint : lastAt ? t.backup.last(f.date(lastAt)) : t.backup.none}
+              value={weekly}
+              onChange={(on) => (on ? startWeekly() : setSetting(BACKUP_KEYS.auto, '0'))}
+            />
             {weekly && problem ? (
               <View style={styles.problem}>
                 <ThemedText type="small" style={{ color: theme.expense }}>
@@ -179,7 +173,6 @@ const styles = StyleSheet.create({
   rowLabel: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   shrink: { flexShrink: 1 },
-  text: { flex: 1, gap: 2 },
   problem: { gap: Spacing.two },
   note: { marginTop: Spacing.one },
 })

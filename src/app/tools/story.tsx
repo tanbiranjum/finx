@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { and, gte, lt } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRef, useState } from 'react'
@@ -6,6 +5,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
+import { Icon } from '@/components/ui/icon'
 import { Chips, Hint, IconButton, Page } from '@/components/ui/kit'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
@@ -124,7 +124,7 @@ export default function StoryScreen() {
       ) : (
         <>
           <View ref={view} collapsable={false} style={[styles.card, { backgroundColor: COLORS[shown] }]}>
-            <MaterialCommunityIcons name={c.icon} size={64} color="#ffffff" />
+            <Icon name={c.icon} size={64} color="#ffffff" />
             <ThemedText style={styles.label}>{c.label}</ThemedText>
             <ThemedText style={styles.big} numberOfLines={3} adjustsFontSizeToFit>
               {c.big}

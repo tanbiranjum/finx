@@ -3,7 +3,7 @@ import { desc, eq, or } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { BalanceCheck } from '@/components/home-cards'
@@ -15,6 +15,7 @@ import { TransactionRow } from '@/components/transaction-row'
 import { TransferRow } from '@/components/transfer-row'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteWallet } from '@/db/repo'
@@ -111,12 +112,12 @@ export default function WalletDetail() {
         options={{
           title: wallet.name,
           headerRight: () => (
-            <Pressable
+            <Press
               onPress={() => router.push(`/modals/wallet-form?id=${walletId}`)}
               hitSlop={14}
               accessibilityLabel={t.common.edit}>
               <MaterialCommunityIcons name="pencil" size={22} color={theme.accent} />
-            </Pressable>
+            </Press>
           ),
         }}
       />
@@ -134,18 +135,18 @@ export default function WalletDetail() {
           />
 
           <View style={styles.actions}>
-            <Pressable
+            <Press
               onPress={() => router.push(`/modals/transfer-form?fromWalletId=${walletId}`)}
               style={[styles.action, { backgroundColor: theme.background }]}>
               <MaterialCommunityIcons name="swap-horizontal" size={18} color={theme.text} />
               <ThemedText style={{ fontWeight: '700', flexShrink: 1 }}>{t.common.transfer}</ThemedText>
-            </Pressable>
-            <Pressable
+            </Press>
+            <Press
               onPress={() => router.push(`/modals/recurring-form?walletId=${walletId}`)}
               style={[styles.action, { backgroundColor: theme.background }]}>
               <MaterialCommunityIcons name="calendar-sync" size={18} color={theme.text} />
               <ThemedText style={{ fontWeight: '700', flexShrink: 1 }}>{t.wallets.recurring}</ThemedText>
-            </Pressable>
+            </Press>
           </View>
         </View>
 
@@ -155,12 +156,12 @@ export default function WalletDetail() {
           <ThemedText type="subtitle" style={styles.sectionTitle}>
             {t.activity.title}
           </ThemedText>
-          <Pressable onPress={() => setPickerOpen(true)} style={styles.period} hitSlop={14}>
+          <Press onPress={() => setPickerOpen(true)} style={styles.period} hitSlop={14}>
             <ThemedText type="default" style={{ fontWeight: '700' }}>
               {periodLabel(gran, anchor, f.lang)}
             </ThemedText>
             <MaterialCommunityIcons name="menu-down" size={18} color={theme.textSecondary} />
-          </Pressable>
+          </Press>
         </View>
         {periodLedger.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
@@ -194,11 +195,11 @@ export default function WalletDetail() {
           </ThemedView>
         )}
 
-        <Pressable onPress={confirmDelete} style={styles.deleteBtn} hitSlop={14}>
+        <Press onPress={confirmDelete} style={styles.deleteBtn} hitSlop={14}>
           <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
             {t.wallets.delete}
           </ThemedText>
-        </Pressable>
+        </Press>
       </ScrollView>
 
       <Footer>

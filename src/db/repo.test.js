@@ -553,3 +553,77 @@ test('the lines of a rent receipt follow its total', async () => {
   expect(await change(1200)).toMatchObject({ rent: 1000, gas: 100, more: 100 })
   expect(await change(50)).toMatchObject({ rent: 0, gas: 50, more: 0 })
 })
+
+describe('bazar list', () => {
+  const list = (name, amount, data) => repo.addRecord({ kind: 'bazar', amount, data: { name, ...data } })
+  const rows = (kind) => repo.listRecords(kind).map((r) => [r.data.name, r.amount])
+  test('ticked and priced items become one expense, the rest stay', async () => {
+    raw.run('DELETE FROM records')
+    await repo.createWallet({ name: 'Cash', opening: 100000 })
+    const { id: walletId } = raw.query('SELECT id FROM wallets ORDER BY id DESC').get()
+    await list('Egg', 14500, { qty: 1, unit: 'dozen', done: true })
+    await list('Onion', 13000, { done: true })
+    await list('Oil', 38000, { qty: 2, unit: 'litre' })
+    await list('Fish', 0, { done: true })
+    const id = await repo.finishBazar(walletId, 'Bazar')
+    expect(raw.query('SELECT type, amount, category, note FROM transactions WHERE id = ?').get(id)).toEqual({
+      type: 'expense',
+      amount: 27500,
+      category: 'groceries',
+      note: 'Bazar: Egg, Onion',
+    })
+    expect(raw.query('SELECT balance FROM wallets WHERE id = ?').get(walletId).balance).toBe(72500)
+    expect(rows('bazar')).toEqual([
+      ['Fish', 0],
+      ['Oil', 38000],
+    ])
+    expect(rows('price')).toEqual([['Egg', 14500]])
+    // A second tap adds nothing.
+    expect(await repo.finishBazar(walletId, 'Bazar')).toBeNull()
+    expect(raw.query('SELECT balance FROM wallets WHERE id = ?').get(walletId).balance).toBe(72500)
+  })
+})
+
+describe('category budget alerts', () => {
+  test('each step once a month, and again after spending went down', async () => {
+    raw.run('DELETE FROM transactions')
+    raw.run('DELETE FROM settings')
+    await repo.createWallet({ name: 'Cash' })
+    const { id: walletId } = raw.query('SELECT id FROM wallets ORDER BY id DESC').get()
+    const spend = (amount, category = 'food', type = 'expense') =>
+      repo.addTransaction({ walletId, type, amount, category })
+    const levels = (at) => repo.claimBudgetAlerts(at).map((a) => [a.category, a.level])
+    await spend(5000)
+    expect(levels()).toEqual([])
+    await repo.setCategoryBudget('food', 10000)
+    await repo.setCategoryBudget('rent', 5000)
+    expect(levels()).toEqual([])
+    await spend(9000, 'food', 'income')
+    await spend(9000, 'transport')
+    expect(levels()).toEqual([])
+    await spend(3000)
+    expect(levels()).toEqual([['food', 80]])
+    expect(levels()).toEqual([])
+    const over = await spend(3000)
+    expect(repo.claimBudgetAlerts()).toEqual([{ category: 'food', level: 100, spent: 11000, limit: 10000 }])
+    await repo.deleteTransaction(over)
+    expect(levels()).toEqual([])
+    await spend(2500)
+    expect(levels()).toEqual([['food', 100]])
+    // Next month starts from nothing.
+    const d = new Date()
+    expect(levels(new Date(d.getFullYear(), d.getMonth() + 1, 5).getTime())).toEqual([])
+  })
+  test('setting a limit that is already passed does not alert, removing it works', async () => {
+    await repo.setCategoryBudget('transport', 100)
+    expect(repo.claimBudgetAlerts()).toEqual([])
+    await repo.setCategoryBudget('transport', 0)
+    expect(JSON.parse(await repo.getSetting('category_budgets'))).not.toHaveProperty('transport')
+  })
+  test('deleting an own category removes its limit', async () => {
+    const key = await repo.createCategory({ name: 'Tea', icon: 'tea', type: 'expense' })
+    await repo.setCategoryBudget(key, 500)
+    await repo.deleteCategory(Number(key.slice(1)))
+    expect(JSON.parse(await repo.getSetting('category_budgets'))).not.toHaveProperty(key)
+  })
+})

@@ -1,13 +1,14 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
+import { ScrollView, StyleSheet, Switch, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteRecurring, setRecurringActive } from '@/db/repo'
@@ -55,7 +56,7 @@ export default function RecurringScreen() {
             const sign = r.type === 'income' ? '+' : '−'
             return (
               <ThemedView key={r.id} type="backgroundElement" style={[styles.card, !r.active && styles.dim]}>
-                <Pressable style={styles.row} onPress={() => router.push(`/modals/recurring-form?id=${r.id}`)}>
+                <Press style={styles.row} onPress={() => router.push(`/modals/recurring-form?id=${r.id}`)}>
                   <View style={styles.flex}>
                     <ThemedText type="default" numberOfLines={1}>
                       {r.note?.trim() || categories.label(r.category)}
@@ -71,19 +72,19 @@ export default function RecurringScreen() {
                     {sign}
                     {f.money(r.amount)}
                   </ThemedText>
-                </Pressable>
+                </Press>
                 <View style={styles.actions}>
                   <Switch
                     value={!!r.active}
                     onValueChange={(on) => setRecurringActive(r.id, on)}
                     trackColor={{ true: theme.accent }}
                   />
-                  <Pressable onPress={() => remove(r.id)} hitSlop={14} style={styles.delete}>
+                  <Press onPress={() => remove(r.id)} hitSlop={14} style={styles.delete}>
                     <MaterialCommunityIcons name="trash-can-outline" size={18} color={theme.expense} />
                     <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
                       {t.common.delete}
                     </ThemedText>
-                  </Pressable>
+                  </Press>
                 </View>
               </ThemedView>
             )

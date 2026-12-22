@@ -2,13 +2,17 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { desc, eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
+import { useConfirm } from '@/components/confirm-dialog'
 import { Money } from '@/components/money'
 import { PeriodPicker } from '@/components/period-picker'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
 import { Card, Hint, Row } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { transactions, wallets } from '@/db/schema'
@@ -17,6 +21,8 @@ import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { feesIn } from '@/lib/budget'
 import { bounds, type Gran, periodLabel, shiftAnchor } from '@/lib/date-range'
+import { reportHtml } from '@/lib/report'
+import { sharePdf } from '@/lib/share-pdf'
 
 type CatType = 'expense' | 'income'
 
@@ -34,6 +40,7 @@ export default function ReportsScreen() {
   const t = useT()
   const f = useFormat()
   const { label, icon } = useCategories()
+  const confirm = useConfirm()
   const now = useMemo(() => new Date(), [])
 
   const [gran, setGran] = useState<Gran>('month')
@@ -48,6 +55,7 @@ export default function ReportsScreen() {
         amount: transactions.amount,
         category: transactions.category,
         fee: transactions.fee,
+        note: transactions.note,
         date: transactions.date,
         walletId: transactions.walletId,
         walletName: wallets.name,
@@ -124,34 +132,80 @@ export default function ReportsScreen() {
 
   const canStep = gran !== 'all'
 
+  const [making, setMaking] = useState(false)
+  const sendPdf = async () => {
+    setMaking(true)
+    const byKey = (type: CatType) => {
+      const sums = new Map<string, number>()
+      for (const x of inRange) if (x.type === type) sums.set(x.category, (sums.get(x.category) ?? 0) + x.amount)
+      return [...sums].sort((a, b) => b[1] - a[1]).map(([key, amount]) => [label(key), f.money(amount)])
+    }
+    const { start, end } = bounds(gran, anchor)
+    const html = reportHtml({
+      title: t.reports.pdfTitle,
+      period:
+        gran === 'all'
+          ? periodLabel(gran, anchor, f.lang)
+          : `${periodLabel(gran, anchor, f.lang)}: ${f.date(start)} – ${f.date(end - 1)}`,
+      tables: [
+        {
+          rows: [
+            [t.common.income, f.money(income)],
+            [t.common.expense, f.money(expense)],
+            [t.reports.net, f.money(net)],
+          ],
+        },
+        { title: `${t.reports.byCategory}: ${t.common.expense}`, rows: byKey('expense') },
+        { title: `${t.reports.byCategory}: ${t.common.income}`, rows: byKey('income') },
+        {
+          title: t.reports.pdfEntries,
+          head: [t.common.date, t.common.note, t.common.wallet, t.common.amount],
+          rows: inRange.map((x) => [
+            f.date(x.date),
+            [x.note?.trim(), label(x.category)].filter(Boolean).join(' · '),
+            x.walletName ?? t.wallets.unknown,
+            (x.type === 'income' ? '+' : '−') + f.money(x.amount),
+          ]),
+        },
+      ],
+    })
+    try {
+      await sharePdf(html, 'FinX-report.pdf')
+    } catch {
+      await confirm({ title: t.reports.pdfFailed, message: t.reports.pdfFailedMessage, info: true })
+    } finally {
+      setMaking(false)
+    }
+  }
+
   return (
     <ThemedView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {/* period selector */}
         <View style={styles.periodRow}>
-          <Pressable onPress={() => setPickerOpen(true)} style={styles.period}>
+          <Press onPress={() => setPickerOpen(true)} style={styles.period}>
             <ThemedText type="default" style={{ fontWeight: '700' }}>
               {periodLabel(gran, anchor, f.lang)}
             </ThemedText>
             <MaterialCommunityIcons name="menu-down" size={18} color={theme.textSecondary} />
-          </Pressable>
+          </Press>
           <View style={styles.spacer} />
-          <Pressable
+          <Press
             onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, -1))}
             accessibilityLabel={t.common.previous}
             disabled={!canStep}
             hitSlop={6}
             style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
             <MaterialCommunityIcons name="chevron-left" size={22} color={theme.text} />
-          </Pressable>
-          <Pressable
+          </Press>
+          <Press
             onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, 1))}
             accessibilityLabel={t.common.next}
             disabled={!canStep}
             hitSlop={6}
             style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
             <MaterialCommunityIcons name="chevron-right" size={22} color={theme.text} />
-          </Pressable>
+          </Press>
         </View>
 
         {gran === 'fiscal' ? (
@@ -199,7 +253,7 @@ export default function ReportsScreen() {
           </ThemedText>
           <View style={[styles.segment, { backgroundColor: theme.backgroundElement }]}>
             {(['expense', 'income'] as CatType[]).map((k) => (
-              <Pressable
+              <Press
                 key={k}
                 onPress={() => setCatType(k)}
                 style={[styles.segItem, catType === k && { backgroundColor: theme.accent }]}>
@@ -208,7 +262,7 @@ export default function ReportsScreen() {
                   style={{ color: catType === k ? theme.onAccent : theme.text, fontWeight: '700' }}>
                   {k === 'expense' ? t.common.expense : t.common.income}
                 </ThemedText>
-              </Pressable>
+              </Press>
             ))}
           </View>
         </View>
@@ -311,6 +365,15 @@ export default function ReportsScreen() {
           </View>
         </ThemedView>
       </ScrollView>
+      <Footer>
+        <Button
+          label={t.reports.pdf}
+          loading={making}
+          disabled={!inRange.length}
+          onPress={sendPdf}
+          leftIcon={<MaterialCommunityIcons name="file-pdf-box" size={22} color={theme.onAccent} />}
+        />
+      </Footer>
 
       <PeriodPicker
         visible={pickerOpen}

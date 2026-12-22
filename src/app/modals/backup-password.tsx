@@ -3,13 +3,14 @@ import { eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
@@ -115,7 +116,7 @@ export default function BackupPassword() {
   )
 
   const check = (on: boolean, label: string, onPress: () => void) => (
-    <Pressable
+    <Press
       onPress={onPress}
       style={styles.check}
       accessibilityRole="checkbox"
@@ -129,7 +130,7 @@ export default function BackupPassword() {
       <ThemedText type="default" style={styles.shrink}>
         {label}
       </ThemedText>
-    </Pressable>
+    </Press>
   )
 
   const hint = error || (!opening && again.length > 0 && !same ? t.backup.different : '')
@@ -162,11 +163,11 @@ export default function BackupPassword() {
             </View>
             {check(written, t.backup.written, () => setWritten(!written))}
             {locked ? (
-              <Pressable onPress={remove} disabled={busy} style={styles.remove} accessibilityRole="button">
+              <Press onPress={remove} disabled={busy} style={styles.remove} accessibilityRole="button">
                 <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
                   {t.backup.remove}
                 </ThemedText>
-              </Pressable>
+              </Press>
             ) : null}
           </>
         )}

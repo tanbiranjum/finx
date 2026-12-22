@@ -4,13 +4,13 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Image } from 'expo-image'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { Press } from '@/components/ui/press'
 import { Select } from '@/components/ui/select'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
@@ -164,7 +164,7 @@ export default function TransactionForm() {
         {/* income / expense toggle */}
         <View style={[styles.segment, { backgroundColor: theme.backgroundElement }]}>
           {(['expense', 'income'] as Type[]).map((k) => (
-            <Pressable
+            <Press
               key={k}
               onPress={() => {
                 if (k === type) return
@@ -179,7 +179,7 @@ export default function TransactionForm() {
               <ThemedText style={{ color: type === k ? theme.onAccent : theme.text, fontWeight: '700' }}>
                 {k === 'income' ? t.common.income : t.common.expense}
               </ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </View>
 
@@ -200,7 +200,7 @@ export default function TransactionForm() {
         </ThemedText>
         <View style={styles.chips}>
           {list.map((w) => (
-            <Pressable
+            <Press
               key={w.id}
               onPress={() => setWalletId(w.id)}
               style={[
@@ -211,7 +211,7 @@ export default function TransactionForm() {
               <ThemedText style={{ color: effectiveWallet === w.id ? theme.onAccent : theme.text }}>
                 {w.name}
               </ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </View>
 
@@ -241,34 +241,34 @@ export default function TransactionForm() {
         </ThemedText>
         {receipt ? (
           <View style={styles.receiptRow}>
-            <Pressable onPress={() => router.push(`/modals/receipt?uri=${encodeURIComponent(receipt)}`)}>
+            <Press onPress={() => router.push(`/modals/receipt?uri=${encodeURIComponent(receipt)}`)}>
               <Image source={{ uri: resolveReceipt(receipt) }} style={styles.receiptThumb} contentFit="cover" />
-            </Pressable>
-            <Pressable onPress={() => setReceipt(null)} hitSlop={14} style={styles.receiptRemove}>
+            </Press>
+            <Press onPress={() => setReceipt(null)} hitSlop={14} style={styles.receiptRemove}>
               <MaterialCommunityIcons name="trash-can-outline" size={18} color={theme.expense} />
               <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
                 {t.tx.remove}
               </ThemedText>
-            </Pressable>
+            </Press>
           </View>
         ) : (
           <View style={styles.receiptRow}>
-            <Pressable
+            <Press
               onPress={() => addReceipt('camera')}
               style={[styles.receiptBtn, { backgroundColor: theme.backgroundElement }]}>
               <MaterialCommunityIcons name="camera-outline" size={18} color={theme.text} />
               <ThemedText type="small" style={{ fontWeight: '600' }}>
                 {t.tx.takePhoto}
               </ThemedText>
-            </Pressable>
-            <Pressable
+            </Press>
+            <Press
               onPress={() => addReceipt('library')}
               style={[styles.receiptBtn, { backgroundColor: theme.backgroundElement }]}>
               <MaterialCommunityIcons name="image-outline" size={18} color={theme.text} />
               <ThemedText type="small" style={{ fontWeight: '600' }}>
                 {t.tx.choose}
               </ThemedText>
-            </Pressable>
+            </Press>
           </View>
         )}
       </ScrollView>

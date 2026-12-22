@@ -18,9 +18,9 @@ import { createTransfer, finishNote } from '@/db/repo'
 import { wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import type { WalletIconName } from '@/lib/categories'
 import { parseMoney } from '@/lib/format'
 import { parseQuick } from '@/lib/quick'
+import { walletIcon } from '@/lib/wallet-kind'
 
 export default function TransferForm() {
   const theme = useTheme()
@@ -83,7 +83,7 @@ export default function TransferForm() {
     )
   }
 
-  const options = list.map((w) => ({ key: String(w.id), label: w.name, icon: w.icon as WalletIconName }))
+  const options = list.map((w) => ({ key: String(w.id), label: w.name, icon: walletIcon(w) }))
 
   return (
     <FormScreen>

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
 import { ThemedText } from '@/components/themed-text'
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
@@ -104,14 +105,14 @@ export default function DebtForm() {
 
         <View style={[styles.segment, { backgroundColor: theme.backgroundElement }]}>
           {(['lend', 'borrow'] as Type[]).map((k) => (
-            <Pressable
+            <Press
               key={k}
               onPress={() => setType(k)}
               style={[styles.segItem, type === k && { backgroundColor: theme.accent }]}>
               <ThemedText style={{ color: type === k ? theme.onAccent : theme.text, fontWeight: '700' }}>
                 {k === 'lend' ? t.debt.lend : t.debt.borrow}
               </ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </View>
 
@@ -134,7 +135,7 @@ export default function DebtForm() {
             </ThemedText>
             <View style={styles.chips}>
               {people.map((p) => (
-                <Pressable
+                <Press
                   key={p.id}
                   onPress={() => setPersonId(p.id)}
                   style={[
@@ -143,7 +144,7 @@ export default function DebtForm() {
                     effPerson === p.id && { backgroundColor: theme.accent },
                   ]}>
                   <ThemedText style={{ color: effPerson === p.id ? theme.onAccent : theme.text }}>{p.name}</ThemedText>
-                </Pressable>
+                </Press>
               ))}
             </View>
           </>
@@ -154,7 +155,7 @@ export default function DebtForm() {
           {effWallet === null ? t.debt.walletNone : type === 'lend' ? t.debt.walletOut : t.debt.walletIn}
         </ThemedText>
         <View style={styles.chips}>
-          <Pressable
+          <Press
             onPress={() => setWalletId(null)}
             style={[
               styles.chip,
@@ -164,9 +165,9 @@ export default function DebtForm() {
             <ThemedText style={{ color: effWallet === null ? theme.onAccent : theme.text }}>
               {t.debt.noWallet}
             </ThemedText>
-          </Pressable>
+          </Press>
           {walletList.map((w) => (
-            <Pressable
+            <Press
               key={w.id}
               onPress={() => setWalletId(w.id)}
               style={[
@@ -175,7 +176,7 @@ export default function DebtForm() {
                 effWallet === w.id && { backgroundColor: theme.accent },
               ]}>
               <ThemedText style={{ color: effWallet === w.id ? theme.onAccent : theme.text }}>{w.name}</ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </View>
 

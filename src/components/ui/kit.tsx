@@ -1,13 +1,14 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { Stack } from 'expo-router'
 import { type ReactNode, useRef } from 'react'
-import { Pressable, ScrollView, StyleSheet, type TextInputProps, View } from 'react-native'
-
+import { ScrollView, StyleSheet, Switch, type TextInputProps, View } from 'react-native'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { Icon } from '@/components/ui/icon'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { useFormat, useT } from '@/hooks/use-preferences'
@@ -128,7 +129,7 @@ export function Row({
     <>
       {icon ? (
         <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>
-          <MaterialCommunityIcons name={icon} size={20} color={theme.text} />
+          <Icon name={icon} size={20} color={theme.text} />
         </View>
       ) : null}
       <View style={styles.rowText}>
@@ -149,9 +150,9 @@ export function Row({
   )
   if (!onPress && !onLongPress) return <View style={styles.row}>{body}</View>
   return (
-    <Pressable style={styles.row} onPress={onPress} onLongPress={onLongPress} accessibilityRole="button">
+    <Press style={styles.row} onPress={onPress} onLongPress={onLongPress} accessibilityRole="button">
       {body}
-    </Pressable>
+    </Press>
   )
 }
 
@@ -166,6 +167,43 @@ export function Field({ label, style, ...input }: TextInputProps & { label: stri
         {...input}
       />
     </View>
+  )
+}
+
+/** An on/off setting. The whole row can be tapped, not only the small switch. */
+export function SwitchRow({
+  title,
+  subtitle,
+  value,
+  onChange,
+  disabled,
+}: {
+  title?: string
+  subtitle?: string
+  value: boolean
+  onChange: (on: boolean) => void
+  disabled?: boolean
+}) {
+  const theme = useTheme()
+  return (
+    <Press
+      onPress={() => onChange(!value)}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
+      accessibilityLabel={title}
+      accessibilityHint={subtitle}
+      style={styles.row}>
+      {title ? (
+        <View style={styles.switchText}>
+          <ThemedText>{title}</ThemedText>
+          {subtitle ? <Hint>{subtitle}</Hint> : null}
+        </View>
+      ) : null}
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+        <Switch value={value} disabled={disabled} trackColor={{ true: theme.accent }} />
+      </View>
+    </Press>
   )
 }
 
@@ -194,15 +232,15 @@ export function Chips<T extends string | number | null>({
         const on = o.value === value
         const color = on ? theme.onAccent : theme.text
         return (
-          <Pressable
+          <Press
             key={String(o.value)}
             onPress={() => onChange(o.value)}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
             style={[styles.chip, { backgroundColor: on ? theme.accent : theme.backgroundElement }]}>
-            {o.icon ? <MaterialCommunityIcons name={o.icon} size={18} color={color} /> : null}
+            {o.icon ? <Icon name={o.icon} size={18} color={color} /> : null}
             <ThemedText style={{ color, flexShrink: 1 }}>{o.label}</ThemedText>
-          </Pressable>
+          </Press>
         )
       })}
     </View>
@@ -226,15 +264,15 @@ export function IconPicker({
       {icons.map((icon, i) => {
         const on = icon === value
         return (
-          <Pressable
+          <Press
             key={icon}
             onPress={() => onChange(icon)}
             accessibilityRole="radio"
             accessibilityLabel={f.lang === 'bn' ? `${t.wallets.icon} ${f.digits(i + 1)}` : icon.replace(/-/g, ' ')}
             accessibilityState={{ checked: on }}
             style={[styles.iconPick, { backgroundColor: on ? theme.accent : theme.backgroundElement }]}>
-            <MaterialCommunityIcons name={icon} size={24} color={on ? theme.onAccent : theme.text} />
-          </Pressable>
+            <Icon name={icon} size={24} color={on ? theme.onAccent : theme.text} />
+          </Press>
         )
       })}
     </View>
@@ -266,9 +304,9 @@ export function Stepper({
 export function IconButton({ icon, label, onPress }: { icon: WalletIconName; label: string; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
       <MaterialCommunityIcons name={icon} size={22} color={theme.textSecondary} />
-    </Pressable>
+    </Press>
   )
 }
 
@@ -276,12 +314,12 @@ export function IconButton({ icon, label, onPress }: { icon: WalletIconName; lab
 export function DeleteLink({ label, onPress }: { label: string; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={onPress} style={styles.delete} accessibilityRole="button">
+    <Press onPress={onPress} style={styles.delete} accessibilityRole="button">
       <MaterialCommunityIcons name="trash-can-outline" size={18} color={theme.expense} />
       <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
         {label}
       </ThemedText>
-    </Pressable>
+    </Press>
   )
 }
 
@@ -294,6 +332,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56, paddingVertical: Spacing.one },
   value: { flexShrink: 1, textAlign: 'right' },
   rowText: { flexGrow: 1, flexShrink: 1, flexBasis: '45%', gap: 2 },
+  switchText: { flex: 1, gap: 2 },
   icon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   field: {},
   input: { borderRadius: Spacing.three, padding: Spacing.three, fontSize: 16 },

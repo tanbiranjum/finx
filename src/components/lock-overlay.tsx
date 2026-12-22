@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { useAuth } from '@/auth/auth-context'
 import { PinPad } from '@/components/pin-pad'
 import { ThemedText } from '@/components/themed-text'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -90,11 +91,11 @@ function LockFlow() {
       onComplete={handleUnlock}
       footer={
         biometricAvailable ? (
-          <Pressable onPress={handleForgot} hitSlop={12}>
+          <Press onPress={handleForgot} hitSlop={12}>
             <ThemedText type="link" themeColor="accent">
               {t.pin.forgot}
             </ThemedText>
-          </Pressable>
+          </Press>
         ) : null
       }
     />

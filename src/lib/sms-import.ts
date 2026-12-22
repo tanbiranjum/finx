@@ -6,6 +6,7 @@ import { addSmsTransaction, findWalletBySmsSender, getSetting, learnedCategory, 
 import { transactions } from '@/db/schema'
 import { runAutoBackup } from '@/lib/backup'
 import { bankForSender, senderId, taughtSender } from '@/lib/banks'
+import { notifyBudgets } from '@/lib/budget-alert'
 import { detectFakeSms, FAKE_SMS_KEY } from '@/lib/fake-sms'
 import { notifyFakeSms, notifyTxImported, setupNotifications } from '@/lib/notifications'
 import { loadPreferences } from '@/lib/preferences'
@@ -94,6 +95,6 @@ async function warnIfFake(sms: IncomingSms): Promise<void> {
 export async function smsImportTask({ startId, ...data }: IncomingSms & { startId?: number }) {
   await ensureMigrated().catch(() => {})
   // Each step stands alone: a failed one must not stop the next or crash the task.
-  for (const step of [warnIfFake, importSms, () => runAutoBackup()]) await step(data).catch(() => {})
+  for (const step of [warnIfFake, importSms, notifyBudgets, () => runAutoBackup()]) await step(data).catch(() => {})
   finishSms(startId)
 }

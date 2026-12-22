@@ -2,13 +2,14 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { and, eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { correctBalance } from '@/db/repo'
@@ -33,7 +34,7 @@ export function SafeCard({ entries, rules }: { entries: Transaction[]; rules: Re
   const { today } = safeToday(budget, entries, rules, now)
 
   return (
-    <Pressable
+    <Press
       onPress={() => router.push('/tools/budget')}
       accessibilityRole="button"
       style={[styles.safe, { backgroundColor: theme.backgroundElement }]}>
@@ -50,7 +51,7 @@ export function SafeCard({ entries, rules }: { entries: Transaction[]; rules: Re
         numberOfLines={1}
         style={styles.safeAmount}
       />
-    </Pressable>
+    </Press>
   )
 }
 
@@ -89,7 +90,7 @@ export function NotesCard() {
   const { rows } = useRecords('note')
   if (!rows.length) return null
   return (
-    <Pressable
+    <Press
       onPress={() => router.push('/tools/notes')}
       accessibilityRole="button"
       accessibilityLiveRegion="polite"
@@ -102,7 +103,7 @@ export function NotesCard() {
         </ThemedText>
       </View>
       <MaterialCommunityIcons name="chevron-right" size={24} color={theme.textSecondary} />
-    </Pressable>
+    </Press>
   )
 }
 

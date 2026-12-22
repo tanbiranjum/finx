@@ -36,7 +36,7 @@ is your business.
 ## Get the app
 
 Grab the latest Android APK from the
-[Releases page](https://github.com/shahriyardx/finx/releases), download it to
+[Releases page](https://github.com/tanbiranjum/finx/releases), download it to
 your phone, and tap to install.
 
 > You may need to allow "install from unknown sources" the first time — your
@@ -57,6 +57,11 @@ tracking. The bank SMS feature reads messages only on your phone to fill in
 transactions — those messages never leave your device.
 
 ---
+
+## Thanks
+
+Made by [tanbiranjum](https://github.com/tanbiranjum). It grew out of the original
+[FinX by Shahriyar](https://github.com/shahriyardx/finx). Thank you for making it and sharing it.
 
 *Built with [Expo](https://expo.dev). Developers: see
 [AGENTS.md](AGENTS.md) and the in-repo docs for the technical details.*

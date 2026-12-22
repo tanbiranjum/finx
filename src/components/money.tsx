@@ -9,9 +9,11 @@ type Props = ThemedTextProps & {
   showPlus?: boolean
   /** Show dots instead when the user has hidden amounts. */
   hideable?: boolean
+  /** Leave out ".00". */
+  short?: boolean
 }
 
-export function Money({ value, signed, showPlus, hideable, themeColor, ...rest }: Props) {
+export function Money({ value, signed, showPlus, hideable, short, themeColor, ...rest }: Props) {
   const { currency, hideAmounts } = usePreferences()
   const f = useFormat()
   const hidden = hideable && hideAmounts
@@ -19,7 +21,7 @@ export function Money({ value, signed, showPlus, hideable, themeColor, ...rest }
   const prefix = showPlus && value > 0 ? '+' : ''
   return (
     <ThemedText themeColor={color} {...rest}>
-      {hidden ? hiddenMoney(currency) : prefix + f.money(value)}
+      {hidden ? hiddenMoney(currency) : prefix + (short ? f.short(value) : f.money(value))}
     </ThemedText>
   )
 }

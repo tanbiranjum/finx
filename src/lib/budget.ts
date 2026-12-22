@@ -8,6 +8,25 @@ export const WIDGET_SAFE_KEY = 'widget_safe'
 
 const DAY = 86400000
 
+/** Settings key: monthly limits by category, as JSON in minor units. */
+export const CATEGORY_BUDGETS_KEY = 'category_budgets'
+
+export function parseBudgets(value: string | null | undefined): Record<string, number> {
+  try {
+    const entries = Object.entries(JSON.parse(value ?? '{}') ?? {})
+    return Object.fromEntries(entries.filter((e): e is [string, number] => Number(e[1]) > 0))
+  } catch {
+    return {}
+  }
+}
+
+/** 80: nearly used up. 100: more was spent than the limit. */
+export type BudgetLevel = 0 | 80 | 100
+
+export function budgetLevel(spent: number, limit: number): BudgetLevel {
+  return spent > limit ? 100 : spent * 100 >= limit * 80 ? 80 : 0
+}
+
 type Entry = { type: 'income' | 'expense'; amount: number; date: number }
 type Rule = Pick<
   Recurring,

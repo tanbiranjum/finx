@@ -71,6 +71,13 @@
       "when": 1797923437592,
       "tag": "0009_lowly_firebrand",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797943786959,
+      "tag": "0010_flaky_riptide",
+      "breakpoints": true
     }
   ]
 }

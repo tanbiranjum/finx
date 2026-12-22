@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'bun:test'
 
 mock.module('react-native', () => ({ Platform: { select: (o) => o.default ?? o.web } }))
 
-const { balanceGap, feesIn, meterEnds, safeToday, upcoming } = await import('./budget')
+const { balanceGap, budgetLevel, feesIn, meterEnds, parseBudgets, safeToday, upcoming } = await import('./budget')
 const { bounds, periodLabel, shiftAnchor } = await import('./date-range')
 const { parseBkashSms, parseStanChartSms } = await import('./sms-parser')
 
@@ -119,4 +119,15 @@ test('SMS: fee and balance', () => {
   expect(parseStanChartSms(card).balance).toBeUndefined()
   const acc = 'BDT 33,000.00 was deposited to Acc. ending xxx3901. Available balance is now BDT 39,181.30'
   expect(parseStanChartSms(acc).balance).toBe(3918130)
+})
+
+describe('category budgets', () => {
+  test('levels', () => {
+    expect([0, 7999, 8000, 10000, 10001].map((spent) => budgetLevel(spent, 10000))).toEqual([0, 0, 80, 80, 100])
+  })
+  test('a broken or missing setting is no budget', () => {
+    for (const bad of [null, undefined, '', 'x', 'null', '[]', '{"food":0,"rent":"a"}'])
+      expect(parseBudgets(bad)).toEqual({})
+    expect(parseBudgets('{"food":500}')).toEqual({ food: 500 })
+  })
 })

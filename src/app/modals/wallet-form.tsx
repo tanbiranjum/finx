@@ -10,6 +10,8 @@ import { ThemedText } from '@/components/themed-text'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { Chips } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { WalletIconBadge } from '@/components/wallet-icon-badge'
 import { Spacing } from '@/constants/theme'
@@ -24,6 +26,7 @@ import { WALLET_COLORS, WALLET_ICONS, type WalletIconName } from '@/lib/categori
 import { readableOn } from '@/lib/color'
 import { parseMoney } from '@/lib/format'
 import { SMS_FORMAT, type SmsFormat } from '@/lib/sms-format'
+import { KIND_ICONS, WALLET_KINDS, type WalletKind, walletIcon, walletKind } from '@/lib/wallet-kind'
 
 export default function WalletFormScreen() {
   const theme = useTheme()
@@ -46,6 +49,8 @@ export default function WalletFormScreen() {
   const [color, setColor] = useState<string>(WALLET_COLORS[0])
   const [icon, setIcon] = useState<WalletIconName>(WALLET_ICONS[0])
   const [smsSender, setSmsSender] = useState<string | null>(null)
+  // Guessed from the name until the person picks one.
+  const [kind, setKind] = useState<WalletKind | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -62,6 +67,7 @@ export default function WalletFormScreen() {
       setColor(w.color)
       setIcon(w.icon as WalletIconName)
       setSmsSender(w.smsSender ?? null)
+      setKind(w.kind)
       setLoaded(true)
       /* eslint-enable react-hooks/set-state-in-effect */
     }
@@ -80,9 +86,9 @@ export default function WalletFormScreen() {
     if (!canSave) return
     setSaving(true)
     if (editId) {
-      await updateWallet(editId, { name: name.trim(), color, icon, smsSender })
+      await updateWallet(editId, { name: name.trim(), color, icon, smsSender, kind })
     } else {
-      await createWallet({ name: name.trim(), color, icon, opening: parseMoney(opening), smsSender })
+      await createWallet({ name: name.trim(), color, icon, opening: parseMoney(opening), smsSender, kind })
     }
     router.back()
   }
@@ -121,11 +127,20 @@ export default function WalletFormScreen() {
         )}
 
         <ThemedText type="small" themeColor="textSecondary">
+          {t.wallets.kind}
+        </ThemedText>
+        <Chips
+          options={WALLET_KINDS.map((value) => ({ value, label: t.wallets.kinds[value], icon: KIND_ICONS[value] }))}
+          value={walletKind({ kind, name, smsSender, icon })}
+          onChange={setKind}
+        />
+
+        <ThemedText type="small" themeColor="textSecondary">
           {t.wallets.color}
         </ThemedText>
         <View style={styles.colors}>
           {/* Rainbow disk → custom color picker */}
-          <Pressable
+          <Press
             onPress={() => {
               setDraftColor(color)
               setPickerOpen(true)
@@ -136,9 +151,9 @@ export default function WalletFormScreen() {
               isCustom && { backgroundColor: color, borderColor: theme.text, borderWidth: 3 },
             ]}>
             <MaterialCommunityIcons name="palette" size={22} color={isCustom ? readableOn(color) : '#ffffff'} />
-          </Pressable>
+          </Press>
           {WALLET_COLORS.map((c) => (
-            <Pressable
+            <Press
               key={c}
               onPress={() => setColor(c)}
               style={[
@@ -155,19 +170,19 @@ export default function WalletFormScreen() {
             <Pressable style={[styles.pickerCard, { backgroundColor: theme.background }]} onPress={() => {}}>
               <ColorPicker value={draftColor} onChange={setDraftColor} />
               <View style={styles.pickerActions}>
-                <Pressable onPress={() => setPickerOpen(false)} style={styles.pickerBtn}>
+                <Press onPress={() => setPickerOpen(false)} style={styles.pickerBtn}>
                   <ThemedText themeColor="textSecondary" style={{ fontWeight: '600' }}>
                     {t.common.cancel}
                   </ThemedText>
-                </Pressable>
-                <Pressable
+                </Press>
+                <Press
                   onPress={() => {
                     setColor(draftColor)
                     setPickerOpen(false)
                   }}
                   style={[styles.pickerBtn, { backgroundColor: theme.accent, borderRadius: Spacing.three }]}>
                   <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>{t.wallets.useColor}</ThemedText>
-                </Pressable>
+                </Press>
               </View>
             </Pressable>
           </Pressable>
@@ -178,12 +193,12 @@ export default function WalletFormScreen() {
         </ThemedText>
         <View style={styles.icons}>
           {WALLET_ICONS.map((ic) => (
-            <Pressable
+            <Press
               key={ic}
               onPress={() => setIcon(ic)}
               style={[styles.iconWrap, icon === ic && { borderColor: theme.accent, borderWidth: 3 }]}>
-              <WalletIconBadge name={ic} color={color} size={44} />
-            </Pressable>
+              <WalletIconBadge name={walletIcon({ icon: ic, name, smsSender, kind })} color={color} size={44} />
+            </Press>
           ))}
         </View>
 
@@ -197,7 +212,7 @@ export default function WalletFormScreen() {
           {[{ id: null, label: t.common.none, supported: true }, ...BANKS, ...taught].map((b) => {
             const active = smsSender === b.id
             return (
-              <Pressable
+              <Press
                 key={b.id ?? 'none'}
                 onPress={() => setSmsSender(b.id)}
                 style={[
@@ -209,7 +224,7 @@ export default function WalletFormScreen() {
                   {b.label}
                   {b.supported ? '' : ` (${t.wallets.soon})`}
                 </ThemedText>
-              </Pressable>
+              </Press>
             )
           })}
         </View>

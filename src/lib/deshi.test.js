@@ -244,3 +244,18 @@ test('every form field and option has a label', () => {
     }
   }
 })
+
+test('bazar lines', async () => {
+  const { bazarLines } = await import('./home')
+  expect(bazarLines('ডিম ১ ডজন, চাল ৫ কেজি,তেল\n\nঘি ১,২০০,')).toEqual(['ডিম ১ ডজন', 'চাল ৫ কেজি', 'তেল', 'ঘি ১,২০০'])
+  expect(bazarLines('চাল ৫ কেজি,২ ডজন ডিম')).toEqual(['চাল ৫ কেজি', '২ ডজন ডিম'])
+})
+
+test('a number in the bazar list is a price only when it is clear', async () => {
+  const { parseBazar } = await import('./quick')
+  const plain = ['2 packet noodles', 'Coke 250 ml', 'তেল ৫০০ মিলি', 'ধনেপাতা ২ আঁটি', 'Coke 250 ml 2 pcs', '500']
+  for (const line of plain) expect(parseBazar(line), line).toEqual({ name: line, amount: 0 })
+  expect(parseBazar('ডিম ১ ডজন ১৪৫')).toEqual({ name: 'ডিম', amount: 14500, qty: 1, unit: 'dozen' })
+  expect(parseBazar('চাল ৫ কেজি')).toEqual({ name: 'চাল', amount: 0, qty: 5, unit: 'kg' })
+  expect(parseBazar('soap 50 tk')).toEqual({ name: 'soap', amount: 5000 })
+})

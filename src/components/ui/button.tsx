@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { ActivityIndicator, Pressable, type PressableProps, StyleSheet, type ViewStyle } from 'react-native'
-
+import { ActivityIndicator, type PressableProps, StyleSheet, type ViewStyle } from 'react-native'
 import { ThemedText } from '@/components/themed-text'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { usePreferences } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -50,11 +50,11 @@ export function Button({
   const isDisabled = disabled || loading
 
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       disabled={isDisabled}
       accessibilityRole="button"
-      style={({ pressed }) => [
+      style={[
         styles.base,
         size === 'sm' ? styles.sm : styles.md,
         {
@@ -63,7 +63,7 @@ export function Button({
           borderWidth: variant === 'outline' ? StyleSheet.hairlineWidth : 0,
         },
         fill && styles.fill,
-        (pressed || isDisabled) && { opacity: isDisabled ? 0.5 : 0.7 },
+        isDisabled && { opacity: 0.5 },
         style,
       ]}>
       {loading ? (
@@ -78,7 +78,7 @@ export function Button({
           )}
         </>
       )}
-    </Pressable>
+    </Press>
   )
 }
 

@@ -5,7 +5,7 @@ import { Appearance, Platform } from 'react-native'
 import { db } from '@/db/client'
 import { settings } from '@/db/schema'
 import { strings } from '@/i18n'
-import { formatDate, formatMoney, localDigits } from '@/lib/format'
+import { formatDate, formatMoney, localDigits, shortMoney } from '@/lib/format'
 import { loadPreferences, type Preferences, parsePreferences } from '@/lib/preferences'
 
 // The default covers screens shown before the database is ready.
@@ -47,6 +47,8 @@ export function useFormat() {
     () => ({
       lang,
       money: (minor: number) => formatMoney(minor, currency, lang),
+      /** Leaves out ".00". */
+      short: (minor: number) => shortMoney(formatMoney(minor, currency, lang)),
       date: (epochMs: number) => formatDate(epochMs, lang),
       digits: (text: string | number) => localDigits(text, lang),
     }),

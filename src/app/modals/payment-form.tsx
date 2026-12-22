@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
@@ -81,18 +82,18 @@ export default function PaymentForm() {
             autoFocus
             style={[styles.amount, { backgroundColor: theme.backgroundElement }]}
           />
-          <Pressable
+          <Press
             onPress={() => setAmount(f.digits((debt.outstanding / 100).toFixed(2)))}
             style={[styles.full, { backgroundColor: theme.backgroundSelected }]}>
             <ThemedText style={{ fontWeight: '700' }}>{t.debt.full}</ThemedText>
-          </Pressable>
+          </Press>
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
           {effWallet === null ? t.debt.walletNone : debt.type === 'lend' ? t.debt.receiveInto : t.debt.payFrom}
         </ThemedText>
         <View style={styles.chips}>
-          <Pressable
+          <Press
             onPress={() => setWalletSel(null)}
             style={[
               styles.chip,
@@ -102,9 +103,9 @@ export default function PaymentForm() {
             <ThemedText style={{ color: effWallet === null ? theme.onAccent : theme.text }}>
               {t.debt.noWallet}
             </ThemedText>
-          </Pressable>
+          </Press>
           {walletList.map((w) => (
-            <Pressable
+            <Press
               key={w.id}
               onPress={() => setWalletSel(w.id)}
               style={[
@@ -113,7 +114,7 @@ export default function PaymentForm() {
                 effWallet === w.id && { backgroundColor: theme.accent },
               ]}>
               <ThemedText style={{ color: effWallet === w.id ? theme.onAccent : theme.text }}>{w.name}</ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </View>
       </ScrollView>

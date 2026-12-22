@@ -2,13 +2,14 @@ import { eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
-
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { SwitchRow } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { Select } from '@/components/ui/select'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
@@ -146,7 +147,7 @@ export default function RecurringForm() {
         keyboardShouldPersistTaps="handled">
         <View style={[styles.segment, { backgroundColor: theme.backgroundElement }]}>
           {(['expense', 'income'] as Type[]).map((k) => (
-            <Pressable
+            <Press
               key={k}
               onPress={() => {
                 setType(k)
@@ -159,7 +160,7 @@ export default function RecurringForm() {
               <ThemedText style={{ color: type === k ? theme.onAccent : theme.text, fontWeight: '700' }}>
                 {k === 'income' ? t.common.income : t.common.expense}
               </ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </View>
 
@@ -180,7 +181,7 @@ export default function RecurringForm() {
         </ThemedText>
         <View style={styles.chips}>
           {list.map((w) => (
-            <Pressable
+            <Press
               key={w.id}
               onPress={() => setWalletId(w.id)}
               style={[
@@ -191,7 +192,7 @@ export default function RecurringForm() {
               <ThemedText style={{ color: effectiveWallet === w.id ? theme.onAccent : theme.text }}>
                 {w.name}
               </ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </View>
 
@@ -205,7 +206,7 @@ export default function RecurringForm() {
         </ThemedText>
         <View style={styles.chips}>
           {FREQUENCIES.map((k) => (
-            <Pressable
+            <Press
               key={k}
               onPress={() => setFrequency(k)}
               style={[
@@ -216,7 +217,7 @@ export default function RecurringForm() {
               <ThemedText style={{ color: frequency === k ? theme.onAccent : theme.text }}>
                 {t.recurring.frequency[k]}
               </ThemedText>
-            </Pressable>
+            </Press>
           ))}
         </View>
 
@@ -227,7 +228,7 @@ export default function RecurringForm() {
             </ThemedText>
             <View style={styles.chips}>
               {t.weekdaysShort.map((label, i) => (
-                <Pressable
+                <Press
                   key={label}
                   onPress={() => setWeekday(i)}
                   style={[
@@ -236,7 +237,7 @@ export default function RecurringForm() {
                     weekday === i && { backgroundColor: theme.accent },
                   ]}>
                   <ThemedText style={{ color: weekday === i ? theme.onAccent : theme.text }}>{label}</ThemedText>
-                </Pressable>
+                </Press>
               ))}
             </View>
           </>
@@ -249,7 +250,7 @@ export default function RecurringForm() {
             </ThemedText>
             <View style={styles.chips}>
               {t.monthsShort.map((label, i) => (
-                <Pressable
+                <Press
                   key={label}
                   onPress={() => pickMonth(i)}
                   style={[
@@ -258,7 +259,7 @@ export default function RecurringForm() {
                     month === i && { backgroundColor: theme.accent },
                   ]}>
                   <ThemedText style={{ color: month === i ? theme.onAccent : theme.text }}>{label}</ThemedText>
-                </Pressable>
+                </Press>
               ))}
             </View>
           </>
@@ -271,7 +272,7 @@ export default function RecurringForm() {
             </ThemedText>
             <View style={styles.chips}>
               {days.map((d) => (
-                <Pressable
+                <Press
                   key={d}
                   onPress={() => setDayOfMonth(d)}
                   style={[
@@ -282,7 +283,7 @@ export default function RecurringForm() {
                   <ThemedText style={{ color: dayOfMonth === d ? theme.onAccent : theme.text }}>
                     {f.digits(d)}
                   </ThemedText>
-                </Pressable>
+                </Press>
               ))}
             </View>
           </>
@@ -311,13 +312,12 @@ export default function RecurringForm() {
 
         {editId === null ? (
           <ThemedView type="backgroundElement" style={styles.switchRow}>
-            <View style={styles.switchText}>
-              <ThemedText type="default">{t.recurring.postNow}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {t.recurring.postNowHint}
-              </ThemedText>
-            </View>
-            <Switch value={postNow} onValueChange={setPostNow} trackColor={{ true: theme.accent }} />
+            <SwitchRow
+              title={t.recurring.postNow}
+              subtitle={t.recurring.postNowHint}
+              value={postNow}
+              onChange={setPostNow}
+            />
           </ThemedView>
         ) : null}
       </ScrollView>
@@ -360,6 +360,5 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     marginTop: Spacing.two,
   },
-  switchText: { flex: 1, gap: 2 },
   empty: { textAlign: 'center', paddingVertical: Spacing.four },
 })

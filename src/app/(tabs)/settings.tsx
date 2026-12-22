@@ -5,7 +5,7 @@ import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useState } from 'react'
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { useAuth } from '@/auth/auth-context'
@@ -15,6 +15,8 @@ import { askSmsPermissions, SMS_IMPORT_KEY } from '@/components/sms-importer'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
+import { SwitchRow } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { Colors, type Look, Spacing, type Theme } from '@/constants/theme'
 import { db } from '@/db/client'
 import { type ResetSelection, resetData, setSetting } from '@/db/repo'
@@ -43,7 +45,7 @@ function LookPreview({
 }) {
   const theme = useTheme()
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
@@ -66,7 +68,7 @@ function LookPreview({
           {label}
         </ThemedText>
       </View>
-    </Pressable>
+    </Press>
   )
 }
 
@@ -136,9 +138,9 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <SafeAreaView edges={['top']}>
+        <View>
           <ThemedText type="subtitle">{t.settings.title}</ThemedText>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
@@ -161,7 +163,7 @@ export default function SettingsScreen() {
             </ThemedText>
             <View style={[styles.segment, { backgroundColor: theme.background }]}>
               {(['auto', 'light', 'dark'] as Mode[]).map((m) => (
-                <Pressable
+                <Press
                   key={m}
                   onPress={() => setSetting(PREF_KEYS.mode, m)}
                   accessibilityRole="radio"
@@ -172,7 +174,7 @@ export default function SettingsScreen() {
                     style={{ color: mode === m ? theme.onAccent : theme.text, fontWeight: '700', textAlign: 'center' }}>
                     {t.settings[m]}
                   </ThemedText>
-                </Pressable>
+                </Press>
               ))}
             </View>
           </ThemedView>
@@ -182,7 +184,7 @@ export default function SettingsScreen() {
           </ThemedText>
           <View style={styles.chips}>
             {(['en', 'bn'] as const).map((l) => (
-              <Pressable
+              <Press
                 key={l}
                 onPress={() => setSetting(PREF_KEYS.lang, l)}
                 accessibilityRole="radio"
@@ -191,7 +193,7 @@ export default function SettingsScreen() {
                 <ThemedText style={{ color: lang === l ? theme.onAccent : theme.text, fontWeight: '600' }}>
                   {LANGUAGES[l]}
                 </ThemedText>
-              </Pressable>
+              </Press>
             ))}
           </View>
 
@@ -200,7 +202,7 @@ export default function SettingsScreen() {
           </ThemedText>
           <View style={styles.chips}>
             {CURRENCIES.map((c) => (
-              <Pressable
+              <Press
                 key={c}
                 onPress={() => setSetting('currency', c)}
                 style={[
@@ -211,7 +213,7 @@ export default function SettingsScreen() {
                 <ThemedText style={{ color: currency === c ? theme.onAccent : theme.text, fontWeight: '600' }}>
                   {c}
                 </ThemedText>
-              </Pressable>
+              </Press>
             ))}
           </View>
 
@@ -244,24 +246,19 @@ export default function SettingsScreen() {
           </ThemedView>
 
           <ThemedView type="backgroundElement" style={styles.card}>
-            <View style={styles.rowBetween}>
-              <View style={styles.flex}>
-                <ThemedText type="default">{t.settings.biometric}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {!biometricAvailable
-                    ? t.settings.biometricNo
-                    : pinSet
-                      ? t.settings.biometricYes
-                      : t.settings.biometricNeedsPin}
-                </ThemedText>
-              </View>
-              <Switch
-                value={biometricEnabled}
-                disabled={!biometricAvailable || !pinSet}
-                onValueChange={enableBiometric}
-                trackColor={{ true: theme.accent }}
-              />
-            </View>
+            <SwitchRow
+              title={t.settings.biometric}
+              subtitle={
+                !biometricAvailable
+                  ? t.settings.biometricNo
+                  : pinSet
+                    ? t.settings.biometricYes
+                    : t.settings.biometricNeedsPin
+              }
+              value={biometricEnabled}
+              disabled={!biometricAvailable || !pinSet}
+              onChange={enableBiometric}
+            />
           </ThemedView>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
@@ -269,53 +266,38 @@ export default function SettingsScreen() {
           </ThemedText>
           {Platform.OS === 'android' ? (
             <ThemedView type="backgroundElement" style={styles.card}>
-              <View style={styles.rowBetween}>
-                <View style={styles.flex}>
-                  <ThemedText type="default">{t.settings.sms}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {t.settings.smsHint}
-                  </ThemedText>
-                </View>
-                <Switch
-                  value={smsImport}
-                  onValueChange={(on) => setSetting(SMS_IMPORT_KEY, on ? '1' : '0')}
-                  trackColor={{ true: theme.accent }}
-                />
-              </View>
-              <View style={styles.rowBetween}>
-                <View style={styles.flex}>
-                  <ThemedText type="default">{t.fakeSms.label}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {t.fakeSms.hint}
-                  </ThemedText>
-                </View>
-                <Switch value={fakeSms} onValueChange={toggleFakeSms} trackColor={{ true: theme.accent }} />
-              </View>
+              <SwitchRow
+                title={t.settings.sms}
+                subtitle={t.settings.smsHint}
+                value={smsImport}
+                onChange={(on) => setSetting(SMS_IMPORT_KEY, on ? '1' : '0')}
+              />
+              <SwitchRow title={t.fakeSms.label} subtitle={t.fakeSms.hint} value={fakeSms} onChange={toggleFakeSms} />
             </ThemedView>
           ) : null}
 
           <ThemedView type="backgroundElement" style={styles.card}>
-            <Pressable style={styles.rowBetween} onPress={() => router.push('/recurring')}>
+            <Press style={styles.rowBetween} onPress={() => router.push('/recurring')}>
               <View style={styles.dataRow}>
                 <MaterialCommunityIcons name="calendar-sync" size={20} color={theme.text} />
                 <ThemedText type="default">{t.settings.recurring}</ThemedText>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
-            </Pressable>
-            <Pressable style={styles.rowBetween} onPress={() => router.push('/categories')}>
+            </Press>
+            <Press style={styles.rowBetween} onPress={() => router.push('/categories')}>
               <View style={styles.dataRow}>
                 <MaterialCommunityIcons name="tag-outline" size={20} color={theme.text} />
                 <ThemedText type="default">{t.category.title}</ThemedText>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
-            </Pressable>
+            </Press>
           </ThemedView>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
             {t.settings.data}
           </ThemedText>
           <BackupCard>
-            <Pressable style={styles.rowBetween} onPress={() => setResetOpen(true)}>
+            <Press style={styles.rowBetween} onPress={() => setResetOpen(true)}>
               <View style={styles.dataRow}>
                 <MaterialCommunityIcons name="trash-can-outline" size={20} color={theme.expense} />
                 <ThemedText type="default" style={{ color: theme.expense }}>
@@ -323,17 +305,51 @@ export default function SettingsScreen() {
                 </ThemedText>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
-            </Pressable>
+            </Press>
           </BackupCard>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
             {t.settings.about}
           </ThemedText>
           <ThemedView type="backgroundElement" style={styles.card}>
-            <Pressable style={styles.rowBetween} onPress={() => WebBrowser.openBrowserAsync('https://shahriyar.dev')}>
+            <Press
+              style={styles.rowBetween}
+              onPress={() => WebBrowser.openBrowserAsync('https://github.com/tanbiranjum')}>
               <View style={styles.dataRow}>
                 <MaterialCommunityIcons name="account-circle-outline" size={20} color={theme.text} />
                 <ThemedText type="default">{t.settings.developer}</ThemedText>
+              </View>
+              <View style={styles.dataRow}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  tanbiranjum
+                </ThemedText>
+                <MaterialCommunityIcons name="open-in-new" size={20} color={theme.textSecondary} />
+              </View>
+            </Press>
+            <Press
+              style={styles.rowBetween}
+              onPress={() => WebBrowser.openBrowserAsync('https://github.com/tanbiranjum/finx')}>
+              <View style={styles.dataRow}>
+                <MaterialCommunityIcons name="github" size={20} color={theme.text} />
+                <ThemedText type="default">{t.settings.source}</ThemedText>
+              </View>
+              <MaterialCommunityIcons name="open-in-new" size={20} color={theme.textSecondary} />
+            </Press>
+            <Press
+              style={styles.rowBetween}
+              onPress={() => WebBrowser.openBrowserAsync('https://github.com/tanbiranjum/finx#a-note-on-privacy')}>
+              <View style={styles.dataRow}>
+                <MaterialCommunityIcons name="shield-lock-outline" size={20} color={theme.text} />
+                <ThemedText type="default">{t.settings.privacy}</ThemedText>
+              </View>
+              <MaterialCommunityIcons name="open-in-new" size={20} color={theme.textSecondary} />
+            </Press>
+            <Press
+              style={styles.rowBetween}
+              onPress={() => WebBrowser.openBrowserAsync('https://github.com/shahriyardx/finx')}>
+              <View style={styles.dataRow}>
+                <MaterialCommunityIcons name="heart-outline" size={20} color={theme.text} />
+                <ThemedText type="default">{t.settings.thanks}</ThemedText>
               </View>
               <View style={styles.dataRow}>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -341,25 +357,7 @@ export default function SettingsScreen() {
                 </ThemedText>
                 <MaterialCommunityIcons name="open-in-new" size={20} color={theme.textSecondary} />
               </View>
-            </Pressable>
-            <Pressable
-              style={styles.rowBetween}
-              onPress={() => WebBrowser.openBrowserAsync('https://github.com/shahriyardx/finx')}>
-              <View style={styles.dataRow}>
-                <MaterialCommunityIcons name="github" size={20} color={theme.text} />
-                <ThemedText type="default">{t.settings.source}</ThemedText>
-              </View>
-              <MaterialCommunityIcons name="open-in-new" size={20} color={theme.textSecondary} />
-            </Pressable>
-            <Pressable
-              style={styles.rowBetween}
-              onPress={() => WebBrowser.openBrowserAsync('https://shahriyar.dev/apps/finx/privacy')}>
-              <View style={styles.dataRow}>
-                <MaterialCommunityIcons name="shield-lock-outline" size={20} color={theme.text} />
-                <ThemedText type="default">{t.settings.privacy}</ThemedText>
-              </View>
-              <MaterialCommunityIcons name="open-in-new" size={20} color={theme.textSecondary} />
-            </Pressable>
+            </Press>
             <View style={styles.rowBetween}>
               <View style={styles.dataRow}>
                 <MaterialCommunityIcons name="information-outline" size={20} color={theme.text} />
@@ -370,7 +368,7 @@ export default function SettingsScreen() {
               </ThemedText>
             </View>
           </ThemedView>
-        </SafeAreaView>
+        </View>
       </ScrollView>
 
       {/* reset-data selection modal */}
@@ -389,7 +387,7 @@ export default function SettingsScreen() {
               const item = t.settings.resetItems[key]
               const on = !!sel[key]
               return (
-                <Pressable
+                <Press
                   key={key}
                   style={styles.resetRow}
                   onPress={() => toggle(key)}
@@ -409,22 +407,22 @@ export default function SettingsScreen() {
                       {item.hint}
                     </ThemedText>
                   </View>
-                </Pressable>
+                </Press>
               )
             })}
 
-            <Pressable
+            <Press
               onPress={runReset}
               disabled={selectedCount === 0}
               style={[styles.deleteBtn, { backgroundColor: theme.expense, opacity: selectedCount === 0 ? 0.5 : 1 }]}>
               <ThemedText style={{ color: theme.onAccent, fontWeight: '700', textAlign: 'center' }}>
                 {selectedCount === 0 ? t.settings.resetNone : t.settings.resetCount(f.digits(selectedCount))}
               </ThemedText>
-            </Pressable>
+            </Press>
           </Pressable>
         </Pressable>
       </Modal>
-    </ThemedView>
+    </SafeAreaView>
   )
 }
 

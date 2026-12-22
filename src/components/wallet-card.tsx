@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
+import { Press } from '@/components/ui/press'
 import { WalletIconBadge } from '@/components/wallet-icon-badge'
 import { Spacing } from '@/constants/theme'
 import { useT } from '@/hooks/use-preferences'
@@ -12,7 +13,7 @@ type Props = {
   name: string
   balance: number
   color: string
-  icon: string
+  icon: WalletIconName
   onPress?: () => void
 }
 
@@ -20,13 +21,8 @@ export function WalletCard({ name, balance, color, icon, onPress }: Props) {
   const theme = useTheme()
   const t = useT()
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
-      ]}>
-      <WalletIconBadge name={icon as WalletIconName} color={color} />
+    <Press onPress={onPress} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+      <WalletIconBadge name={icon} color={color} />
       <View style={styles.middle}>
         <ThemedText type="default">{name}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
@@ -34,7 +30,7 @@ export function WalletCard({ name, balance, color, icon, onPress }: Props) {
         </ThemedText>
       </View>
       <Money hideable value={balance} type="smallBold" signed={balance < 0} />
-    </Pressable>
+    </Press>
   )
 }
 

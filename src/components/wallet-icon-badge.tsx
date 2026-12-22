@@ -1,8 +1,7 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { StyleSheet, View } from 'react-native'
 
+import { Icon } from '@/components/ui/icon'
 import type { WalletIconName } from '@/lib/categories'
-import { readableOn } from '@/lib/color'
 
 type Props = {
   name: WalletIconName
@@ -10,15 +9,19 @@ type Props = {
   size?: number
 }
 
-/** Rounded colored badge holding a MaterialCommunityIcons vector glyph. */
+/** The wallet's picture, on a light shade of its color (33 is 20% in hex). */
 export function WalletIconBadge({ name, color, size = 40 }: Props) {
   return (
-    <View style={[styles.badge, { width: size, height: size, borderRadius: size / 3, backgroundColor: color }]}>
-      <MaterialCommunityIcons name={name} size={size * 0.55} color={readableOn(color)} />
+    <View
+      style={[
+        styles.badge,
+        { width: size, height: size, borderRadius: size / 3, borderColor: color, backgroundColor: `${color}33` },
+      ]}>
+      <Icon name={name} size={size * 0.55} color={color} />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  badge: { alignItems: 'center', justifyContent: 'center' },
+  badge: { borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 })

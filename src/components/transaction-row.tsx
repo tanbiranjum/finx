@@ -1,8 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
+import { Icon } from '@/components/ui/icon'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { useCategories } from '@/hooks/use-categories'
 import { useFormat } from '@/hooks/use-preferences'
@@ -24,12 +26,11 @@ export function TransactionRow({ type, amount, category, note, date, subtitle, h
   const f = useFormat()
   const categories = useCategories()
   const signed = type === 'income' ? amount : -amount
-  const color = type === 'income' ? theme.income : theme.expense
-  const Wrapper = onPress ? Pressable : View
+  const Wrapper = onPress ? Press : View
   return (
     <Wrapper style={styles.row} onPress={onPress}>
-      <View style={[styles.badge, { backgroundColor: color }]}>
-        <MaterialCommunityIcons name={categories.icon(category)} size={20} color={theme.onAccent} />
+      <View style={[styles.badge, { backgroundColor: theme.backgroundSelected }]}>
+        <Icon name={categories.icon(category)} size={20} color={theme.text} />
       </View>
       <View style={styles.middle}>
         <View style={styles.titleRow}>

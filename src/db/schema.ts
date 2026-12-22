@@ -14,6 +14,7 @@ export const wallets = sqliteTable('wallets', {
   icon: text('icon').notNull().default('wallet'),
   // Optional bank-SMS sender mapped to this wallet (bank id from lib/banks).
   smsSender: text('sms_sender'),
+  kind: text('kind', { enum: ['cash', 'bank', 'mobile'] }), // null: guessed, see walletKind
   smsBalance: integer('sms_balance'), // what the bank's last SMS said is in the account
   createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
 })

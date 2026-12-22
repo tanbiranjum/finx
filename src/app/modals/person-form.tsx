@@ -4,13 +4,14 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import * as Contacts from 'expo-contacts/legacy'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
 import { ThemedText } from '@/components/themed-text'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
 import { FormScreen } from '@/components/ui/form-screen'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
@@ -96,14 +97,14 @@ export default function PersonForm() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         <View style={styles.avatarRow}>
-          <Pressable onPress={pick}>
+          <Press onPress={pick}>
             <Avatar name={name || '?'} uri={avatar} size={88} />
-          </Pressable>
-          <Pressable onPress={pick} hitSlop={14}>
+          </Press>
+          <Press onPress={pick} hitSlop={14}>
             <ThemedText type="link" themeColor="accent">
               {avatar ? t.people.changePhoto : t.people.addPhoto}
             </ThemedText>
-          </Pressable>
+          </Press>
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
@@ -120,12 +121,12 @@ export default function PersonForm() {
           <ThemedText type="small" themeColor="textSecondary">
             {t.people.phoneOptional}
           </ThemedText>
-          <Pressable onPress={pickFromContacts} hitSlop={14} style={styles.contactsBtn}>
+          <Press onPress={pickFromContacts} hitSlop={14} style={styles.contactsBtn}>
             <MaterialCommunityIcons name="account-box-outline" size={16} color={theme.accent} />
             <ThemedText type="small" themeColor="accent" style={{ fontWeight: '600' }}>
               {t.people.fromContacts}
             </ThemedText>
-          </Pressable>
+          </Press>
         </View>
         <TextInput
           value={phone}

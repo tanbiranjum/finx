@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
 import { Card, Chips, Hero, Hint, Label, Page } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
@@ -72,13 +73,13 @@ export default function CashCounter() {
         {NOTES.map((n) => {
           const count = counts[n] ?? 0
           const step = (sign: '+' | '−', to: number) => (
-            <Pressable
+            <Press
               onPress={() => set(n, to)}
               accessibilityRole="button"
               accessibilityLabel={sign === '+' ? t.cash.oneMore(f.digits(n)) : t.cash.oneLess(f.digits(n))}
               style={[styles.step, { backgroundColor: theme.backgroundSelected }]}>
               <ThemedText style={styles.sign}>{sign}</ThemedText>
-            </Pressable>
+            </Press>
           )
           return (
             <View key={n} style={styles.row}>

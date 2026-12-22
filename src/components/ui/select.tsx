@@ -1,8 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useState } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-
 import { ThemedText } from '@/components/themed-text'
+import { Icon } from '@/components/ui/icon'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -30,15 +31,15 @@ export function Select({ options, value, onChange, placeholder, title, action }:
 
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} style={[styles.field, { backgroundColor: theme.backgroundElement }]}>
+      <Press onPress={() => setOpen(true)} style={[styles.field, { backgroundColor: theme.backgroundElement }]}>
         <View style={styles.fieldLeft}>
-          {selected?.icon ? <MaterialCommunityIcons name={selected.icon} size={20} color={theme.text} /> : null}
+          {selected?.icon ? <Icon name={selected.icon} size={20} color={theme.text} /> : null}
           <ThemedText style={{ color: selected ? theme.text : theme.textSecondary }}>
             {selected?.label ?? placeholder ?? t.common.select}
           </ThemedText>
         </View>
         <MaterialCommunityIcons name="chevron-down" size={22} color={theme.textSecondary} />
-      </Pressable>
+      </Press>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
@@ -51,7 +52,7 @@ export function Select({ options, value, onChange, placeholder, title, action }:
             ) : null}
             <ScrollView showsVerticalScrollIndicator={false} style={styles.list}>
               {action ? (
-                <Pressable
+                <Press
                   style={styles.row}
                   onPress={() => {
                     setOpen(false)
@@ -61,12 +62,12 @@ export function Select({ options, value, onChange, placeholder, title, action }:
                     <MaterialCommunityIcons name="plus" size={20} color={theme.accent} />
                     <ThemedText style={{ color: theme.accent, fontWeight: '700' }}>{action.label}</ThemedText>
                   </View>
-                </Pressable>
+                </Press>
               ) : null}
               {options.map((o) => {
                 const on = o.key === value
                 return (
-                  <Pressable
+                  <Press
                     key={o.key}
                     style={styles.row}
                     onPress={() => {
@@ -74,15 +75,13 @@ export function Select({ options, value, onChange, placeholder, title, action }:
                       setOpen(false)
                     }}>
                     <View style={styles.rowLeft}>
-                      {o.icon ? (
-                        <MaterialCommunityIcons name={o.icon} size={20} color={on ? theme.accent : theme.text} />
-                      ) : null}
+                      {o.icon ? <Icon name={o.icon} size={20} color={on ? theme.accent : theme.text} /> : null}
                       <ThemedText style={{ color: on ? theme.accent : theme.text, fontWeight: on ? '700' : '400' }}>
                         {o.label}
                       </ThemedText>
                     </View>
                     {on ? <MaterialCommunityIcons name="check" size={20} color={theme.accent} /> : null}
-                  </Pressable>
+                  </Press>
                 )
               })}
             </ScrollView>

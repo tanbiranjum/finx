@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Modal, Pressable, StyleSheet, View } from 'react-native'
-
 import { ThemedText } from '@/components/themed-text'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
@@ -42,7 +42,7 @@ export function PeriodPicker({ visible, gran, anchor, now, onClose, onSelect }: 
 
           <View style={styles.quick}>
             {GRANS.map((g) => (
-              <Pressable
+              <Press
                 key={g}
                 onPress={() => choose(g, new Date(now))}
                 style={[
@@ -56,7 +56,7 @@ export function PeriodPicker({ visible, gran, anchor, now, onClose, onSelect }: 
                   style={{ color: gran === g ? theme.onAccent : theme.text, fontWeight: '600' }}>
                   {quickLabels[g]}
                 </ThemedText>
-              </Pressable>
+              </Press>
             ))}
           </View>
 
@@ -65,32 +65,32 @@ export function PeriodPicker({ visible, gran, anchor, now, onClose, onSelect }: 
           </ThemedText>
 
           <View style={styles.yearRow}>
-            <Pressable
+            <Press
               onPress={() => setPickYear((v) => v - 1)}
               hitSlop={10}
               accessibilityLabel={t.common.previous}
               style={styles.yearArrow}>
               <ThemedText type="subtitle">‹</ThemedText>
-            </Pressable>
-            <Pressable onPress={() => choose('year', new Date(pickYear, 0, 1))} hitSlop={14}>
+            </Press>
+            <Press onPress={() => choose('year', new Date(pickYear, 0, 1))} hitSlop={14}>
               <ThemedText type="default" style={{ fontWeight: '700' }}>
                 {f.digits(pickYear)}
               </ThemedText>
-            </Pressable>
-            <Pressable
+            </Press>
+            <Press
               onPress={() => setPickYear((v) => v + 1)}
               hitSlop={10}
               accessibilityLabel={t.common.next}
               style={styles.yearArrow}>
               <ThemedText type="subtitle">›</ThemedText>
-            </Pressable>
+            </Press>
           </View>
 
           <View style={styles.grid}>
             {t.monthsShort.map((mLabel, idx) => {
               const active = gran === 'month' && anchor.getFullYear() === pickYear && anchor.getMonth() === idx
               return (
-                <Pressable
+                <Press
                   key={mLabel}
                   onPress={() => choose('month', new Date(pickYear, idx, 1))}
                   style={[
@@ -101,7 +101,7 @@ export function PeriodPicker({ visible, gran, anchor, now, onClose, onSelect }: 
                   <ThemedText type="small" style={{ color: active ? theme.onAccent : theme.text, fontWeight: '600' }}>
                     {mLabel}
                   </ThemedText>
-                </Pressable>
+                </Press>
               )
             })}
           </View>

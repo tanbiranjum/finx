@@ -1,11 +1,12 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { desc } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
 import { Page } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteTransaction } from '@/db/repo'
@@ -51,13 +52,13 @@ export default function AmmaList() {
                 {dayLabel(dayStart(x.date), today, f.lang)}
               </ThemedText>
             </View>
-            <Pressable
+            <Press
               onPress={remove}
               accessibilityRole="button"
               accessibilityLabel={`${t.common.delete}: ${name}`}
               style={styles.remove}>
               <MaterialCommunityIcons name="trash-can-outline" size={32} color={theme.expense} />
-            </Pressable>
+            </Press>
           </View>
         )
       })}

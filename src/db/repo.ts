@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableName, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableName, gt, gte, lt, ne, sql } from 'drizzle-orm'
 
 import { db } from '@/db/client'
 import {
@@ -15,10 +15,13 @@ import {
   transfers,
   wallets,
 } from '@/db/schema'
+import { type BudgetLevel, budgetLevel, CATEGORY_BUDGETS_KEY, monthRange, parseBudgets } from '@/lib/budget'
 import { categoryKey } from '@/lib/categories'
 import { dayStart } from '@/lib/date-range'
+import type { BazarItem } from '@/lib/home'
 import { KHATA_YEAR_KEY } from '@/lib/khata'
 import { type Anchor, advance, type Frequency, firstOccurrence } from '@/lib/recurrence'
+import type { WalletKind } from '@/lib/wallet-kind'
 
 /** Epoch-ms helper kept in one place so tests/screens stay consistent. */
 const now = () => Date.now()
@@ -47,6 +50,7 @@ export async function createWallet(input: {
   icon?: string
   opening?: number
   smsSender?: string | null
+  kind?: WalletKind | null
 }) {
   if (input.smsSender) await releaseSender(input.smsSender)
   await db.insert(wallets).values({
@@ -55,13 +59,14 @@ export async function createWallet(input: {
     icon: input.icon,
     balance: input.opening ?? 0,
     smsSender: input.smsSender ?? null,
+    kind: input.kind ?? null,
     createdAt: now(),
   })
 }
 
 export async function updateWallet(
   id: number,
-  input: { name?: string; color?: string; icon?: string; smsSender?: string | null },
+  input: { name?: string; color?: string; icon?: string; smsSender?: string | null; kind?: WalletKind | null },
 ) {
   // A balance from another bank's SMS says nothing about this one.
   const smsBalance =
@@ -343,6 +348,40 @@ export async function finishNote(id: string | undefined) {
   if (id) await db.delete(records).where(and(eq(records.id, Number(id)), eq(records.kind, 'note')))
 }
 
+/**
+ * Bazar done: the ticked items with a price become one expense, and the ones with an amount go to the
+ * price book. Ticked items without a price stay on the list, so nothing bought is lost. Returns the entry.
+ */
+export async function finishBazar(walletId: number, title: string): Promise<number | null> {
+  return db.transaction((tx) => {
+    const bought = tx
+      .select()
+      .from(records)
+      .where(and(eq(records.kind, 'bazar'), gt(records.amount, 0)))
+      .orderBy(records.id)
+      .all()
+      .map((row) => ({ ...row, data: row.data as BazarItem }))
+      .filter((row) => row.data.done)
+    if (!bought.length) return null
+    const date = now()
+    const id = postTransaction(tx, {
+      walletId,
+      type: 'expense',
+      amount: bought.reduce((s, row) => s + row.amount, 0),
+      category: 'groceries',
+      note: `${title}: ${bought.map((row) => row.data.name).join(', ')}`,
+      date,
+    })
+    for (const { id: itemId, amount, data } of bought) {
+      const { name, qty, unit } = data
+      if (qty && unit)
+        tx.insert(records).values({ kind: 'price', amount, date, data: { name, qty, unit }, createdAt: date }).run()
+      tx.delete(records).where(eq(records.id, itemId)).run()
+    }
+    return id
+  })
+}
+
 /** Set a wallet to a counted or stated balance. The difference is saved as an entry. */
 export async function correctBalance(walletId: number, actual: number, note: string) {
   db.transaction((tx) => {
@@ -379,6 +418,8 @@ export async function deleteCategory(id: number) {
     tx.update(transactions).set({ category: 'other' }).where(eq(transactions.category, key)).run()
     tx.update(recurring).set({ category: 'other' }).where(eq(recurring.category, key)).run()
     tx.delete(categories).where(eq(categories.id, id)).run()
+    const { [key]: gone, ...budgets } = parseBudgets(readSetting(tx, CATEGORY_BUDGETS_KEY))
+    if (gone) writeSetting(tx, CATEGORY_BUDGETS_KEY, JSON.stringify(budgets))
   })
 }
 
@@ -887,6 +928,62 @@ export async function getSetting(key: string): Promise<string | null> {
 
 export async function setSetting(key: string, value: string) {
   await db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } })
+}
+
+function readSetting(tx: Tx, key: string): string | null {
+  return tx.select().from(settings).where(eq(settings.key, key)).get()?.value ?? null
+}
+
+function writeSetting(tx: Tx, key: string, value: string) {
+  tx.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } }).run()
+}
+
+// ----------------------------------------------------------------------------
+// Category budgets
+// ----------------------------------------------------------------------------
+
+export type BudgetAlert = { category: string; level: BudgetLevel; spent: number; limit: number }
+
+const BUDGET_ALERTS_KEY = 'budget_alerts'
+
+/** Budgets that went past 80% or 100% since the last call. Each step is returned once a month. */
+function claimAlerts(tx: Tx, at: number): BudgetAlert[] {
+  const budgets = Object.entries(parseBudgets(readSetting(tx, CATEGORY_BUDGETS_KEY)))
+  if (!budgets.length) return []
+  const { start, end } = monthRange(at)
+  const spent = new Map(
+    tx
+      .select({ category: transactions.category, total: sql<number>`sum(${transactions.amount})` })
+      .from(transactions)
+      .where(and(eq(transactions.type, 'expense'), gte(transactions.date, start), lt(transactions.date, end)))
+      .groupBy(transactions.category)
+      .all()
+      .map((row) => [row.category, row.total]),
+  )
+  const saved = readSetting(tx, BUDGET_ALERTS_KEY)
+  const seen = saved ? JSON.parse(saved) : null
+  const before: Record<string, BudgetLevel> = seen?.start === start ? seen.levels : {}
+  const states = budgets.map(([category, limit]) => {
+    const total = spent.get(category) ?? 0
+    return { category, limit, spent: total, level: budgetLevel(total, limit) }
+  })
+  const next = JSON.stringify({ start, levels: Object.fromEntries(states.map((s) => [s.category, s.level])) })
+  if (next !== saved) writeSetting(tx, BUDGET_ALERTS_KEY, next)
+  return states.filter((s) => s.level > (before[s.category] ?? 0))
+}
+
+export function claimBudgetAlerts(at = now()): BudgetAlert[] {
+  return db.transaction((tx) => claimAlerts(tx, at))
+}
+
+/** Set the monthly limit of one category. Zero removes it. */
+export async function setCategoryBudget(category: string, limit: number) {
+  db.transaction((tx) => {
+    const { [category]: _, ...rest } = parseBudgets(readSetting(tx, CATEGORY_BUDGETS_KEY))
+    writeSetting(tx, CATEGORY_BUDGETS_KEY, JSON.stringify(limit > 0 ? { ...rest, [category]: limit } : rest))
+    // The person sees the state while setting it, so only later spending should alert.
+    claimAlerts(tx, now())
+  })
 }
 
 // ----------------------------------------------------------------------------

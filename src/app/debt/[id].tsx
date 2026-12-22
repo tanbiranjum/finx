@@ -1,7 +1,7 @@
 import { desc, eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
 import { useConfirm } from '@/components/confirm-dialog'
@@ -11,6 +11,7 @@ import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Footer } from '@/components/ui/footer'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteDebt, deletePayment, setDebtDue } from '@/db/repo'
@@ -135,11 +136,11 @@ export default function DebtDetail() {
         </ThemedView>
 
         {debt.carriedTo ? (
-          <Pressable onPress={() => router.push(`/debt/${debt.carriedTo}`)} style={styles.deleteBtn}>
+          <Press onPress={() => router.push(`/debt/${debt.carriedTo}`)} style={styles.deleteBtn}>
             <ThemedText type="small" themeColor="accent" style={{ textAlign: 'center' }}>
               {t.debt.carried}
             </ThemedText>
-          </Pressable>
+          </Press>
         ) : null}
 
         {debt.status === 'open' ? (
@@ -164,7 +165,7 @@ export default function DebtDetail() {
           <>
             <ThemedView type="backgroundElement" style={styles.card}>
               {payments.map((p) => (
-                <Pressable
+                <Press
                   key={p.id}
                   onLongPress={debt.carriedTo ? undefined : () => confirmDeletePayment(p.id)}
                   style={styles.payRow}>
@@ -175,7 +176,7 @@ export default function DebtDetail() {
                     </ThemedText>
                   </View>
                   <Money value={p.amount} themeColor="positive" type="smallBold" />
-                </Pressable>
+                </Press>
               ))}
             </ThemedView>
             <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
@@ -184,11 +185,11 @@ export default function DebtDetail() {
           </>
         )}
 
-        <Pressable onPress={confirmDelete} style={styles.deleteBtn}>
+        <Press onPress={confirmDelete} style={styles.deleteBtn}>
           <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
             {t.debt.delete}
           </ThemedText>
-        </Pressable>
+        </Press>
       </ScrollView>
       {debt.status === 'open' ? (
         <Footer>

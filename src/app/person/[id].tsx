@@ -2,7 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { desc, eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
 import { useConfirm } from '@/components/confirm-dialog'
@@ -12,6 +12,7 @@ import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deletePerson } from '@/db/repo'
@@ -60,12 +61,12 @@ export default function PersonDetail() {
         options={{
           title: person.name,
           headerRight: () => (
-            <Pressable
+            <Press
               onPress={() => router.push(`/modals/person-form?id=${personId}`)}
               hitSlop={14}
               accessibilityLabel={t.common.edit}>
               <MaterialCommunityIcons name="pencil" size={22} color={theme.accent} />
-            </Pressable>
+            </Press>
           ),
         }}
       />
@@ -106,13 +107,10 @@ export default function PersonDetail() {
         ) : (
           <View style={styles.list}>
             {list.map((d) => (
-              <Pressable
+              <Press
                 key={d.id}
                 onPress={() => router.push(`/debt/${d.id}`)}
-                style={({ pressed }) => [
-                  styles.debt,
-                  { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
-                ]}>
+                style={[styles.debt, { backgroundColor: theme.backgroundElement }]}>
                 <View style={styles.debtTop}>
                   <ThemedText type="default" style={styles.debtTitle}>
                     {d.type === 'lend' ? t.debt.lent : t.debt.borrowed}
@@ -125,16 +123,16 @@ export default function PersonDetail() {
                   {d.carriedTo ? t.debt.moved : d.status === 'settled' ? t.common.settled : t.common.open}
                 </ThemedText>
                 {d.status === 'open' && d.dueDate ? <DueText dueDate={d.dueDate} /> : null}
-              </Pressable>
+              </Press>
             ))}
           </View>
         )}
 
-        <Pressable onPress={confirmDeletePerson} style={styles.deleteBtn}>
+        <Press onPress={confirmDeletePerson} style={styles.deleteBtn}>
           <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
             {t.people.delete}
           </ThemedText>
-        </Pressable>
+        </Press>
       </ScrollView>
       <Footer>
         <Button label={t.people.lendBorrow} onPress={() => router.push(`/modals/debt-form?personId=${personId}`)} />

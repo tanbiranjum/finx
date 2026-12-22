@@ -1,12 +1,12 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { desc } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
-
+import { StyleSheet, View } from 'react-native'
 import { ThemedText } from '@/components/themed-text'
+import { Icon } from '@/components/ui/icon'
 import { Page } from '@/components/ui/kit'
+import { Press } from '@/components/ui/press'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
@@ -52,15 +52,15 @@ export default function AmmaEntry() {
   }
 
   const choice = (key: string | number, icon: WalletIconName | null, label: string, on: boolean, press: () => void) => (
-    <Pressable
+    <Press
       key={key}
       onPress={press}
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
       style={[styles.choice, { backgroundColor: on ? theme.accent : theme.backgroundElement }]}>
-      {icon ? <MaterialCommunityIcons name={icon} size={34} color={on ? theme.onAccent : theme.accent} /> : null}
+      {icon ? <Icon name={icon} size={34} color={on ? theme.onAccent : theme.accent} /> : null}
       <ThemedText style={[styles.choiceText, { color: on ? theme.onAccent : theme.text }]}>{label}</ThemedText>
-    </Pressable>
+    </Press>
   )
 
   return (

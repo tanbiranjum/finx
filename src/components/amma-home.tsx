@@ -1,13 +1,14 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
-import { Pressable, ScrollView, StyleSheet } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { NotesCard } from '@/components/home-cards'
 import { ThemedText } from '@/components/themed-text'
 import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { setSetting } from '@/db/repo'
@@ -40,19 +41,16 @@ export function AmmaHome() {
   }
 
   const big = (icon: WalletIconName, label: string, onPress: () => void, background: string, color: string) => (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: pressed ? 0.8 : 1 }]}>
-      <MaterialCommunityIcons name={icon} size={52} color={color} />
+    <Press onPress={onPress} accessibilityRole="button" style={[styles.button, { backgroundColor: background }]}>
+      <Icon name={icon} size={52} color={color} />
       <ThemedText style={[styles.label, { color }]}>{label}</ThemedText>
-    </Pressable>
+    </Press>
   )
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable
+        <Press
           onPress={() => setSetting(PREF_KEYS.hideAmounts, hideAmounts ? '0' : '1')}
           accessibilityRole="button"
           accessibilityHint={hideAmounts ? t.home.showAmounts : t.home.hideAmounts}>
@@ -61,9 +59,21 @@ export function AmmaHome() {
             {!updatedAt ? ' ' : hideAmounts ? hiddenMoney(currency) : f.money(total)}
           </ThemedText>
           {hideAmounts ? <ThemedText style={styles.caption}>{t.amma.tapToShow}</ThemedText> : null}
-        </Pressable>
-        {big('cart', t.amma.spent, () => router.push('/modals/amma-entry?type=expense'), theme.accent, theme.onAccent)}
-        {big('hand-coin', t.amma.got, () => router.push('/modals/amma-entry?type=income'), theme.hero, theme.heroText)}
+        </Press>
+        {big(
+          'minus-circle',
+          t.amma.spent,
+          () => router.push('/modals/amma-entry?type=expense'),
+          theme.accent,
+          theme.onAccent,
+        )}
+        {big(
+          'plus-circle',
+          t.amma.got,
+          () => router.push('/modals/amma-entry?type=income'),
+          theme.hero,
+          theme.heroText,
+        )}
         {big(
           'format-list-bulleted',
           t.amma.list,

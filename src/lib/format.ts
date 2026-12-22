@@ -44,6 +44,9 @@ export function formatMoney(minor: number, currency = 'BDT', lang: Lang = 'en'):
   return `${minor < 0 && abs > 0 ? '−' : ''}${currencySymbol(currency)}${localDigits(text, lang)}`
 }
 
+/** Without ".00", for places with little room. */
+export const shortMoney = (text: string) => text.replace(/\.(00|০০)$/, '')
+
 /** Stand-in for an amount the user chose to hide. */
 export function hiddenMoney(currency = 'BDT'): string {
   return `${currencySymbol(currency)}••••`

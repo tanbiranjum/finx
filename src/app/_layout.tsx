@@ -44,7 +44,12 @@ function RootNavigator() {
   // hidden from screen readers, which could otherwise read the balance behind the lock.
   return (
     <View style={styles.flex} importantForAccessibility={status === 'unlocked' ? 'auto' : 'no-hide-descendants'}>
-      <Stack screenOptions={{ headerShown: false }}>
+      {/* Pages slide in from the side and forms from the bottom, the same way on every phone. */}
+      <Stack
+        screenOptions={({ route }) => ({
+          headerShown: false,
+          animation: route.name.startsWith('modals/') ? 'slide_from_bottom' : 'slide_from_right',
+        })}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="wallet/[id]" options={{ headerShown: true, title: t.common.wallet }} />
         <Stack.Screen name="transaction/[id]" options={{ headerShown: true, title: t.tx.title }} />
@@ -68,6 +73,10 @@ function RootNavigator() {
         <Stack.Screen
           name="modals/category-form"
           options={{ presentation: 'modal', headerShown: true, title: t.category.add }}
+        />
+        <Stack.Screen
+          name="modals/budget-form"
+          options={{ presentation: 'modal', headerShown: true, title: t.budget.monthly }}
         />
         <Stack.Screen name="modals/note" options={{ presentation: 'modal', headerShown: true, title: t.notes.new }} />
         <Stack.Screen name="modals/record-form" options={{ presentation: 'modal', headerShown: true, title: '' }} />

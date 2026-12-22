@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { db } from '@/db/client'
 import { recurring, transactions, wallets } from '@/db/schema'
 import { usePreferences } from '@/hooks/use-preferences'
+import { notifyBudgets } from '@/lib/budget-alert'
 import { updateBalanceWidget } from '@/widgets/update'
 
 function monthStart(): number {
@@ -27,6 +28,11 @@ export function WidgetUpdater() {
   useEffect(() => {
     updateBalanceWidget()
   }, [ws, txs, rules, prefs])
+
+  // Any entry can push a category over its budget: typed, repeating or from an SMS.
+  useEffect(() => {
+    notifyBudgets().catch(() => {})
+  }, [txs])
 
   return null
 }

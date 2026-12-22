@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { Avatar } from '@/components/avatar'
@@ -8,9 +8,9 @@ import { DueText } from '@/components/due-text'
 import { EmptyState } from '@/components/empty-state'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
-import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Footer } from '@/components/ui/footer'
+import { Press } from '@/components/ui/press'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { debts, persons } from '@/db/schema'
@@ -41,9 +41,9 @@ export default function PeopleScreen() {
   const list = personRows ?? []
 
   return (
-    <ThemedView style={styles.container}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <SafeAreaView edges={['top']} style={styles.body}>
+        <View style={styles.body}>
           <ThemedText type="subtitle">{t.people.title}</ThemedText>
 
           {!updatedAt ? null : list.length === 0 ? (
@@ -60,13 +60,10 @@ export default function PeopleScreen() {
                 const net = netByPerson.get(p.id) ?? 0
                 const due = dueByPerson.get(p.id)
                 return (
-                  <Pressable
+                  <Press
                     key={p.id}
                     onPress={() => router.push(`/person/${p.id}`)}
-                    style={({ pressed }) => [
-                      styles.row,
-                      { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
-                    ]}>
+                    style={[styles.row, { backgroundColor: theme.backgroundElement }]}>
                     <Avatar name={p.name} uri={p.avatar} />
                     <View style={styles.middle}>
                       <ThemedText type="default">{p.name}</ThemedText>
@@ -76,19 +73,19 @@ export default function PeopleScreen() {
                       {due ? <DueText dueDate={due} /> : null}
                     </View>
                     <Money value={net} signed={net !== 0} type="smallBold" />
-                  </Pressable>
+                  </Press>
                 )
               })}
             </View>
           )}
-        </SafeAreaView>
+        </View>
       </ScrollView>
       {list.length ? (
         <Footer inTabs>
           <Button label={t.people.add} onPress={() => router.push('/modals/person-form')} />
         </Footer>
       ) : null}
-    </ThemedView>
+    </SafeAreaView>
   )
 }
 
