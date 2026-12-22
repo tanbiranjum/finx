@@ -1,5 +1,6 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget'
 
+import { ensureMigrated } from '@/db/migrate'
 import { renderBalanceWidget } from './balance-widget'
 import { getWidgetData } from './data'
 
@@ -12,6 +13,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
     case 'WIDGET_ADDED':
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED': {
+      await ensureMigrated()
       const data = await getWidgetData()
       props.renderWidget(renderBalanceWidget(data))
       break

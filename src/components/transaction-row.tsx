@@ -4,9 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useCategories } from '@/hooks/use-categories'
 import { useFormat } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { categoryLabel, EXPENSE_CATEGORIES, INCOME_CATEGORIES, type WalletIconName } from '@/lib/categories'
 
 type Props = {
   type: 'income' | 'expense'
@@ -19,26 +19,22 @@ type Props = {
   onPress?: () => void
 }
 
-function iconFor(type: 'income' | 'expense', category: string): WalletIconName {
-  const list = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
-  return list.find((c) => c.key === category)?.icon ?? 'dots-horizontal-circle'
-}
-
 export function TransactionRow({ type, amount, category, note, date, subtitle, hasReceipt, onPress }: Props) {
   const theme = useTheme()
   const f = useFormat()
+  const categories = useCategories()
   const signed = type === 'income' ? amount : -amount
   const color = type === 'income' ? theme.income : theme.expense
   const Wrapper = onPress ? Pressable : View
   return (
     <Wrapper style={styles.row} onPress={onPress}>
       <View style={[styles.badge, { backgroundColor: color }]}>
-        <MaterialCommunityIcons name={iconFor(type, category)} size={20} color={theme.onAccent} />
+        <MaterialCommunityIcons name={categories.icon(category)} size={20} color={theme.onAccent} />
       </View>
       <View style={styles.middle}>
         <View style={styles.titleRow}>
           <ThemedText type="default" numberOfLines={2} style={styles.title}>
-            {note?.trim() || categoryLabel(category, f.lang)}
+            {note?.trim() || categories.label(category)}
           </ThemedText>
           {hasReceipt ? <MaterialCommunityIcons name="paperclip" size={14} color={theme.textSecondary} /> : null}
         </View>

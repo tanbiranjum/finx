@@ -15,9 +15,9 @@ import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { createRecurring, updateRecurring } from '@/db/repo'
 import { recurring, wallets } from '@/db/schema'
+import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { categoryOptions, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/lib/categories'
 import { asciiDigits, parseMoney } from '@/lib/format'
 import { FREQUENCIES, type Frequency } from '@/lib/recurrence'
 
@@ -83,7 +83,7 @@ export default function RecurringForm() {
   }, [navigation, editId, t])
 
   const effectiveWallet = walletId ?? list[0]?.id ?? null
-  const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+  const categories = useCategories()[type]
   const minor = useMemo(() => parseMoney(amount), [amount])
   const every = Math.max(1, Number.parseInt(asciiDigits(interval), 10) || 1)
   // Monthly can land on any month → allow up to 31; yearly limits to the picked month.
@@ -198,12 +198,7 @@ export default function RecurringForm() {
         <ThemedText type="small" themeColor="textSecondary">
           {t.common.category}
         </ThemedText>
-        <Select
-          title={t.common.category}
-          options={categoryOptions(categories, f.lang)}
-          value={category}
-          onChange={setCategory}
-        />
+        <Select title={t.common.category} options={categories} value={category} onChange={setCategory} />
 
         <ThemedText type="small" themeColor="textSecondary">
           {t.recurring.repeats}

@@ -56,6 +56,7 @@ export const bn: Strings = {
     databaseError: 'ডেটা খুলতে সমস্যা হয়েছে',
     previous: 'আগের',
     next: 'পরের',
+    share: 'শেয়ার করুন',
   },
 
   tabs: { home: 'হোম', activity: 'লেনদেন', wallets: 'ওয়ালেট', people: 'মানুষ', settings: 'সেটিংস' },
@@ -73,7 +74,9 @@ export const bn: Strings = {
 
   activity: {
     title: 'লেনদেন',
-    search: 'খুঁজুন',
+    search: 'নোট, টাকা বা ধরন',
+    clearSearch: 'লেখা মুছুন',
+    searchingAll: 'সব তারিখে খোঁজা হচ্ছে',
     type: 'আয় নাকি খরচ',
     filter: 'বাছাই করুন',
     reports: 'রিপোর্ট',
@@ -234,6 +237,53 @@ export const bn: Strings = {
     noExpense: 'এই সময়ে কোনো খরচ নেই।',
     last6: 'গত ৬ মাস',
   },
+
+  quick: {
+    label: 'এক লাইনে হিসাব লিখুন',
+    placeholder: 'যেমন: চা ২০',
+    added: (entry) => `যোগ হয়েছে: ${entry}`,
+    addAgain: (entry) => `আবার যোগ করুন: ${entry}`,
+  },
+
+  category: {
+    title: 'হিসাবের ধরন',
+    add: 'নতুন ধরন',
+    edit: 'ধরন বদলান',
+    yours: 'আপনার বানানো',
+    none: 'আপনি এখনো কোনো ধরন বানাননি।',
+    builtIn: 'আগে থেকে আছে',
+    namePlaceholder: 'টিউশনি, বাজার, হাতখরচ…',
+    delete: 'ধরনটি মুছুন',
+    deleteMessage: 'এর হিসাবগুলো থাকবে, “অন্যান্য” ধরনে চলে যাবে।',
+  },
+
+  tools: {
+    title: 'টুলস',
+    all: 'সব টুল',
+    intro: 'কোনো টুল হোমে রাখতে তারায় চাপ দিন।',
+    pin: (name) => `${name} হোমে দেখান`,
+    items: {
+      cash: { name: 'টাকা গোনা', hint: 'নোট গুনে নগদ টাকার হিসাব মিলিয়ে নিন' },
+      words: { name: 'কথায় টাকা', hint: 'চেক ও রসিদের জন্য টাকার পরিমাণ কথায়' },
+    },
+  },
+
+  cash: {
+    total: 'গুনে পেলেন',
+    same: 'ওয়ালেটের সঙ্গে মিলে গেছে।',
+    gap: (wallet, balance, gap, less) => `${wallet}-এ আছে ${balance}। আপনার হাতে ${gap} ${less ? 'কম' : 'বেশি'}।`,
+    set: (wallet) => `${wallet} ঠিক করুন`,
+    setTitle: (wallet, total) => `${wallet}-এ ${total} বসাবেন?`,
+    less: (gap) => `FinX “টাকা গোনা” নামে ${gap} খরচ যোগ করবে।`,
+    more: (gap) => `FinX “টাকা গোনা” নামে ${gap} আয় যোগ করবে।`,
+    confirm: 'ঠিক করুন',
+    note: 'টাকা গোনা',
+    oneMore: (note) => `${note} টাকার আরেকটি নোট`,
+    oneLess: (note) => `${note} টাকার একটি নোট কমান`,
+    howMany: (note) => `${note} টাকার নোট কয়টি`,
+  },
+
+  words: { hint: 'কপি করতে লেখাটি চেপে ধরে রাখুন।' },
 
   settings: {
     title: 'সেটিংস',

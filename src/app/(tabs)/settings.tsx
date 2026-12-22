@@ -303,6 +303,13 @@ export default function SettingsScreen() {
               </View>
               <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
             </Pressable>
+            <Pressable style={styles.rowBetween} onPress={() => router.push('/categories')}>
+              <View style={styles.dataRow}>
+                <MaterialCommunityIcons name="tag-outline" size={20} color={theme.text} />
+                <ThemedText type="default">{t.category.title}</ThemedText>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
+            </Pressable>
           </ThemedView>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.label}>

@@ -15,12 +15,13 @@ import { Select } from '@/components/ui/select'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
-import { addTransaction, updateTransaction } from '@/db/repo'
+import { addTransaction, learnedCategory, updateTransaction } from '@/db/repo'
 import { transactions, wallets } from '@/db/schema'
+import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { categoryOptions, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/lib/categories'
 import { parseMoney } from '@/lib/format'
+import { guessCategory, hasWords, parseQuick } from '@/lib/quick'
 import { captureReceiptPhoto, pickReceiptFromLibrary, resolveReceipt } from '@/lib/receipt'
 
 type Type = 'income' | 'expense'
@@ -31,7 +32,7 @@ export default function TransactionForm() {
   const f = useFormat()
   const router = useRouter()
   const navigation = useNavigation()
-  const params = useLocalSearchParams<{ walletId?: string; id?: string }>()
+  const params = useLocalSearchParams<{ walletId?: string; id?: string; quick?: string }>()
   const editId = params.id ? Number(params.id) : null
   const { data: walletRows, updatedAt } = useLiveQuery(db.select().from(wallets))
   const list = walletRows ?? []
@@ -46,11 +47,13 @@ export default function TransactionForm() {
   )
   const existing = editId !== null ? editRows?.[0] : undefined
 
-  const [type, setType] = useState<Type>('expense')
-  const [amount, setAmount] = useState('')
+  // A line typed on Home, such as "tea 20", fills in the form.
+  const [quick] = useState(() => (params.quick ? parseQuick(params.quick) : null))
+  const [type, setType] = useState<Type>(quick?.type ?? 'expense')
+  const [amount, setAmount] = useState(quick?.amount ? f.digits(quick.amount / 100) : '')
   const [walletId, setWalletId] = useState<number | null>(params.walletId ? Number(params.walletId) : null)
-  const [category, setCategory] = useState('other')
-  const [note, setNote] = useState('')
+  const [picked, setPicked] = useState<string | null>(null)
+  const [note, setNote] = useState(quick?.note ?? '')
   const [receipt, setReceipt] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -62,7 +65,7 @@ export default function TransactionForm() {
       setType(existing.type)
       setAmount(f.digits((existing.amount / 100).toFixed(2)))
       setWalletId(existing.walletId)
-      setCategory(existing.category)
+      setPicked(existing.category)
       setNote(existing.note ?? '')
       setReceipt(existing.receipt ?? null)
     }
@@ -73,7 +76,30 @@ export default function TransactionForm() {
   }, [navigation, editId, t])
 
   const effectiveWallet = walletId ?? list[0]?.id ?? null
-  const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+  const categories = useCategories()[type]
+  // Until the person picks one, the note decides: what they chose for the
+  // same note before, then own category names, then everyday words.
+  const guess = useMemo(() => {
+    const text = note.trim()
+    if (!text) return 'other'
+    const named = categories.find((c) => c.customId && hasWords(text, c.label))
+    const word = guessCategory(text)
+    return learnedCategory(type, { note: text }) ?? named?.key ?? (word?.type === type ? word.category : 'other')
+  }, [note, type, categories])
+  const category = picked ?? guess
+
+  // A category just made from this form is picked at once.
+  const known = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    const made = known.current && categories.find((c) => c.customId && !known.current?.has(c.key))
+    if (!made) return
+    known.current = null
+    setPicked(made.key)
+  }, [categories])
+  const newCategory = () => {
+    known.current = new Set(categories.map((c) => c.key))
+    router.push(`/modals/category-form?type=${type}`)
+  }
   const minor = useMemo(() => parseMoney(amount), [amount])
   const canSave = minor > 0 && effectiveWallet !== null && !saving
 
@@ -134,8 +160,10 @@ export default function TransactionForm() {
             <Pressable
               key={k}
               onPress={() => {
+                if (k === type) return
                 setType(k)
-                setCategory('other')
+                setPicked(null)
+                known.current = null
               }}
               style={[
                 styles.segItem,
@@ -156,7 +184,7 @@ export default function TransactionForm() {
           onChangeText={setAmount}
           placeholder={f.digits('0.00')}
           keyboardType="decimal-pad"
-          autoFocus
+          autoFocus={editId === null && !quick?.amount}
           style={[styles.amount, { backgroundColor: theme.backgroundElement }]}
         />
 
@@ -185,9 +213,10 @@ export default function TransactionForm() {
         </ThemedText>
         <Select
           title={t.common.category}
-          options={categoryOptions(categories, f.lang)}
+          options={categories}
           value={category}
-          onChange={setCategory}
+          onChange={setPicked}
+          action={{ label: t.category.add, onPress: newCategory }}
         />
 
         <ThemedText type="small" themeColor="textSecondary">

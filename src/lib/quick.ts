@@ -1,0 +1,166 @@
+import { asciiDigits } from '@/lib/format'
+
+type Type = 'income' | 'expense'
+export type Quick = { amount: number; note: string; type: Type; category: string }
+
+/** Everyday words for each category, in English, Bangla typed in English letters, and Bangla. */
+const WORDS: [Type, string, string][] = [
+  // Pay for helpers is spending, although "salary" alone is income.
+  ['expense', 'other', 'bua buar maid driver darwan বুয়া ড্রাইভার দারোয়ান'],
+  [
+    'expense',
+    'food',
+    'tea cha coffee kofi breakfast nasta lunch dinner khabar biryani biriyani burger pizza snacks singara restaurant hotel চা কফি নাস্তা নাশতা খাবার বিরিয়ানি সিঙ্গারা সিঙাড়া বার্গার ভাত দুপুরের রাতের',
+  ],
+  [
+    'expense',
+    'groceries',
+    'bazar bazaar grocery groceries rice chal dal egg dim fish mach meat mangsho vegetable sobji oil tel onion peyaj milk dudh বাজার চাল ডাল ডিম মাছ মাংস মুরগি সবজি তেল পেঁয়াজ আলু দুধ মুদি',
+  ],
+  [
+    'expense',
+    'transport',
+    'rickshaw riksha rikshaw bus cng gari uber pathao taxi train metro launch fare vara bhara গাড়ি রিকশা রিক্সা বাস সিএনজি উবার পাঠাও ট্রেন মেট্রো লঞ্চ অটো',
+  ],
+  ['expense', 'gas', 'petrol octane diesel fuel পেট্রোল অকটেন ডিজেল'],
+  ['expense', 'shopping', 'shopping gadget কেনাকাটা শপিং'],
+  ['expense', 'clothing', 'shirt pant panjabi saree sari shoes shoe juta clothes kapor জামা কাপড় শার্ট প্যান্ট পাঞ্জাবি শাড়ি জুতা'],
+  ['expense', 'bills', 'bill বিল'],
+  ['expense', 'rent', 'rent basa বাসা ভাড়া'],
+  ['expense', 'utilities', 'electricity gas current wasa titas desco dpdc cylinder বিদ্যুৎ কারেন্ট পানি গ্যাস সিলিন্ডার'],
+  ['expense', 'phone', 'recharge flexiload flexi internet wifi mb data রিচার্জ ফ্লেক্সিলোড ইন্টারনেট ওয়াইফাই এমবি'],
+  ['expense', 'subscriptions', 'netflix spotify youtube সাবস্ক্রিপশন'],
+  ['expense', 'health', 'doctor medicine osudh oshudh hospital ডাক্তার ওষুধ ঔষধ হাসপাতাল'],
+  ['expense', 'education', 'school college tuition book books khata coaching স্কুল কলেজ টিউশন বই খাতা কোচিং'],
+  ['expense', 'travel', 'tour travel ticket ট্যুর ভ্রমণ টিকিট'],
+  ['expense', 'fun', 'movie cinema game সিনেমা মুভি গেম'],
+  ['expense', 'family', 'ma baba family মা বাবা পরিবার'],
+  ['income', 'salary', 'salary beton বেতন'],
+  ['income', 'bonus', 'bonus বোনাস'],
+  ['income', 'freelance', 'freelance ফ্রিল্যান্স'],
+  ['income', 'refund', 'refund রিফান্ড'],
+  ['income', 'pension', 'pension পেনশন'],
+  ['income', 'other', 'received got pelam peyechi income পেলাম পেয়েছি আয়'],
+]
+const nfc = (s: string) => s.normalize('NFC').toLowerCase()
+const WORD_MAP = new Map(
+  WORDS.flatMap(([type, category, words]) => words.split(' ').map((w) => [nfc(w), { type, category }] as const)),
+)
+// "রিকশায়" is "রিকশা" with an ending. Only known endings count, so "চাচা" is not "চা".
+const ENDINGS = ['র', 'ের', 'য়ের', 'য়', 'ে', 'তে', 'টা', 'টি', 'ও', 'গুলো'].map(nfc)
+
+// After a two-letter word most endings make another word: "চার" is four, "মাটি" is soil.
+const SHORT_WORD_ENDING = nfc('য়ের')
+
+const UNITS: [RegExp, number][] = [
+  [/^(k|hajar|hazar|হাজার)$/i, 1e3],
+  [/^(শ|শো|শত|sho|shoto)$/i, 100],
+  [/^(lakhs?|lacs?|লাখ|লক্ষ)$/i, 1e5],
+  [/^(crores?|koti|কোটি)$/i, 1e7],
+]
+// ponytail: explicit letter ranges, because \p{L} is not safe to assume on Hermes.
+const NUMBER =
+  /(৳|\btk\.?|টাকা)?\s*(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(k|hajar|hazar|sho|shoto|lakhs?|lacs?|crores?|koti|হাজার|শো|শত|শ|লাখ|লক্ষ|কোটি)(?![a-z\u0980-\u09ff]))?(?:\s*(৳|\/[-=]|tk\b\.?|taka\b|টাকা(?:র|\u09af\u09bc)?))?/gi
+const NOT_MONEY =
+  /^(?:[a-z\d]|\s*(?:kgs?|gm|grams?|litres?|liters?|pcs|pieces?|dozen|কেজি|গ্রাম|লিটার|টা|টি|পিস|ডজন|হালি|জন)(?![a-z\u0980-\u09ff]))/i
+
+type Found = { start: number; end: number; value: number; unit: number; money: boolean }
+
+/** Every number that could be an amount. Weights, counts and phone numbers are left out. */
+function amountsIn(text: string): Found[] {
+  const found: Found[] = []
+  for (const m of text.matchAll(NUMBER)) {
+    const start = m.index
+    const end = start + m[0].length
+    if (/^0\d{9,}$/.test(m[2]) || NOT_MONEY.test(text.slice(end))) continue
+    const unit = UNITS.find(([re]) => re.test(m[3] ?? ''))?.[1] ?? 1
+    const value = Number(m[2].replace(/,/g, '')) * unit
+    const money = Boolean(m[1] || m[4])
+    const last = found.at(-1)
+    const touches = last && !last.money && !text.slice(last.end, start).trim() && !m[1]
+    // "1 hajar 500" is one amount, and so is "1 000".
+    if (last && touches && last.unit > 1 && value < last.unit) {
+      Object.assign(last, { end, value: last.value + value, unit, money })
+    } else if (last && touches && last.unit === 1 && m[2] === '000') {
+      Object.assign(last, { end, value: last.value * 1000 * unit, unit, money })
+    } else found.push({ start, end, value, unit, money })
+  }
+  return found
+}
+
+function lookUp(word: string) {
+  const found = WORD_MAP.get(word) ?? WORD_MAP.get(word.replace(/s$/, ''))
+  if (found) return found
+  for (const ending of ENDINGS) {
+    const stem = word.slice(0, -ending.length)
+    if (word.endsWith(ending) && (stem.length > 2 || ending === SHORT_WORD_ENDING) && WORD_MAP.has(stem))
+      return WORD_MAP.get(stem)
+  }
+}
+
+const wordsOf = (text: string) => nfc(text).split(/[\s,.;:!?()/-]+/)
+
+/** The category a text stands for, or null. The first known word decides, unless money was received. */
+export function guessCategory(text: string): { type: Type; category: string } | null {
+  const found = wordsOf(text).flatMap((w) => lookUp(w) ?? [])
+  const received = found.find((c) => c.type === 'income' && c.category === 'other')
+  if (received) return found.find((c) => c.type === 'income' && c.category !== 'other') ?? received
+  return found[0] ?? null
+}
+
+/** Whether `name` is in `text` as whole words, so "Tea" is not found in "steak". */
+export function hasWords(text: string, name: string): boolean {
+  const joined = (s: string) => ` ${wordsOf(s).filter(Boolean).join(' ')} `
+  return joined(name).trim() !== '' && joined(text).includes(joined(name))
+}
+
+/** The number in a search that is only a number, such as "৳১৮০" or "1,200 tk". Otherwise null. */
+export function searchedAmount(query: string): string | null {
+  const m = asciiDigits(query.trim()).match(/^(?:৳|tk\.?|taka|টাকা)?\s*(\d[\d,]*(?:\.\d{0,2})?)\s*(?:৳|tk\.?|taka|টাকা)?$/i)
+  return m ? m[1].replace(/,/g, '') : null
+}
+
+/**
+ * Read a line such as "cha 20" or "চা ২০". The number next to "tk" is the amount,
+ * otherwise the last number is, so "2 cha 40" is 40 taka.
+ */
+export function parseQuick(input: string): Quick {
+  const numbers = amountsIn(asciiDigits(input))
+  const m = numbers.find((n) => n.money) ?? numbers.at(-1)
+  // Cut from the original, so other digits keep the script the person typed.
+  const rest = m ? `${input.slice(0, m.start)} ${input.slice(m.end)}` : input
+  const note = rest.replace(/\s+/g, ' ').trim()
+  const guess = guessCategory(note) ?? { type: 'expense', category: 'other' }
+  return { amount: m ? Math.round(m.value * 100) : 0, note, ...guess }
+}
+
+type Row = {
+  walletId: number
+  type: Type
+  amount: number
+  category: string
+  note: string | null
+  smsBody?: string | null
+}
+
+/**
+ * Entries typed at least three times, most used first. Ones FinX adds by itself, from
+ * a repeating rule or an SMS, are left out so a tap cannot count the money twice.
+ */
+export function frequentEntries<T extends Row>(rows: T[], repeating: Row[], limit = 4): T[] {
+  const sign = (r: Row) => [r.walletId, r.type, r.amount, r.category, nfc(r.note?.trim() ?? '')].join('|')
+  const skip = new Set(repeating.map(sign))
+  const seen = new Map<string, { row: T; count: number }>()
+  for (const row of rows) {
+    const key = sign(row)
+    if (row.smsBody || skip.has(key)) continue
+    const s = seen.get(key)
+    if (s) s.count++
+    else seen.set(key, { row, count: 1 })
+  }
+  return [...seen.values()]
+    .filter((s) => s.count >= 3)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map((s) => s.row)
+}

@@ -15,9 +15,9 @@ import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteTransaction } from '@/db/repo'
 import { transactions, wallets } from '@/db/schema'
+import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { categoryLabel } from '@/lib/categories'
 import { resolveReceipt } from '@/lib/receipt'
 
 export default function TransactionDetail() {
@@ -28,6 +28,7 @@ export default function TransactionDetail() {
   const confirm = useConfirm()
   const { id } = useLocalSearchParams<{ id: string }>()
   const txId = Number(id)
+  const categories = useCategories()
 
   const { data: rows } = useLiveQuery(db.select().from(transactions).where(eq(transactions.id, txId)), [txId])
   const { data: walletRows } = useLiveQuery(db.select().from(wallets))
@@ -69,7 +70,7 @@ export default function TransactionDetail() {
 
         <ThemedView type="backgroundElement" style={styles.card}>
           <Field label={t.common.wallet} value={wallet?.name ?? '—'} />
-          <Field label={t.common.category} value={categoryLabel(tx.category, f.lang)} />
+          <Field label={t.common.category} value={categories.label(tx.category)} />
           <Field label={t.common.date} value={f.date(tx.date)} />
           {tx.note?.trim() ? <Field label={t.common.note} value={tx.note.trim()} /> : null}
         </ThemedView>

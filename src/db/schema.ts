@@ -28,6 +28,7 @@ export const transactions = sqliteTable('transactions', {
   note: text('note'),
   receipt: text('receipt'), // local file uri of an attached receipt photo, optional
   smsBody: text('sms_body'), // raw bank SMS this tx was auto-imported from, optional
+  shop: text('shop'), // who the SMS says was paid; used to learn categories
   date: integer('date').notNull(),
   createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
 })
@@ -114,6 +115,15 @@ export const debtPayments = sqliteTable('debt_payments', {
   createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
 })
 
+/** Categories people add themselves. Entries store them as `c<id>` in `category`. */
+export const categories = sqliteTable('categories', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  type: text('type', { enum: ['income', 'expense'] }).notNull(),
+  name: text('name').notNull(),
+  icon: text('icon').notNull(),
+  createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
+})
+
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
@@ -131,4 +141,5 @@ export type DebtPayment = typeof debtPayments.$inferSelect
 export type Transfer = typeof transfers.$inferSelect
 export type NewTransfer = typeof transfers.$inferInsert
 export type Recurring = typeof recurring.$inferSelect
+export type CustomCategory = typeof categories.$inferSelect
 export type NewRecurring = typeof recurring.$inferInsert

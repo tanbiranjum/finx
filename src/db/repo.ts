@@ -1,7 +1,8 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableName, ne, sql } from 'drizzle-orm'
 
 import { db } from '@/db/client'
 import {
+  categories,
   debtPayments,
   debts,
   type NewPerson,
@@ -12,6 +13,7 @@ import {
   transfers,
   wallets,
 } from '@/db/schema'
+import { categoryKey } from '@/lib/categories'
 import { type Anchor, advance, type Frequency, firstOccurrence } from '@/lib/recurrence'
 
 /** Epoch-ms helper kept in one place so tests/screens stay consistent. */
@@ -73,6 +75,7 @@ type TransactionInput = {
   note?: string
   receipt?: string | null
   smsBody?: string | null
+  shop?: string | null
   date?: number
 }
 
@@ -89,6 +92,7 @@ function postTransaction(tx: Tx, input: TransactionInput): number {
       note: input.note,
       receipt: input.receipt ?? null,
       smsBody: input.smsBody ?? null,
+      shop: input.shop ?? null,
       date: input.date ?? now(),
       createdAt: now(),
     })
@@ -171,6 +175,58 @@ export async function deleteTransaction(id: number) {
       .run()
     tx.delete(transactions).where(eq(transactions.id, id)).run()
   })
+}
+
+/** Set a wallet to a counted or stated balance. The difference is saved as an entry. */
+export async function correctBalance(walletId: number, actual: number, note: string) {
+  db.transaction((tx) => {
+    const wallet = tx.select().from(wallets).where(eq(wallets.id, walletId)).get()
+    const gap = wallet ? actual - wallet.balance : 0
+    if (gap) postTransaction(tx, { walletId, type: gap > 0 ? 'income' : 'expense', amount: Math.abs(gap), note })
+  })
+}
+
+// ----------------------------------------------------------------------------
+// Categories
+// ----------------------------------------------------------------------------
+
+type CategoryInput = { type: 'income' | 'expense'; name: string; icon: string }
+
+/** Returns the key that entries store. */
+export async function createCategory(input: CategoryInput): Promise<string> {
+  const row = db
+    .insert(categories)
+    .values({ ...input, createdAt: now() })
+    .returning({ id: categories.id })
+    .get()
+  return categoryKey(row.id)
+}
+
+export async function updateCategory(id: number, input: { name: string; icon: string }) {
+  await db.update(categories).set(input).where(eq(categories.id, id))
+}
+
+/** Delete a category. Its entries move to "Other", so no money disappears from reports. */
+export async function deleteCategory(id: number) {
+  const key = categoryKey(id)
+  db.transaction((tx) => {
+    tx.update(transactions).set({ category: 'other' }).where(eq(transactions.category, key)).run()
+    tx.update(recurring).set({ category: 'other' }).where(eq(recurring.category, key)).run()
+    tx.delete(categories).where(eq(categories.id, id)).run()
+  })
+}
+
+/** The category last used for the same shop, or the same note. Changing one entry teaches the next. */
+export function learnedCategory(type: 'income' | 'expense', by: { shop: string } | { note: string }): string | null {
+  const same = 'shop' in by ? eq(transactions.shop, by.shop) : sql`lower(${transactions.note}) = lower(${by.note})`
+  const row = db
+    .select({ category: transactions.category })
+    .from(transactions)
+    .where(and(eq(transactions.type, type), ne(transactions.category, 'other'), same))
+    .orderBy(desc(transactions.id))
+    .limit(1)
+    .get()
+  return row?.category ?? null
 }
 
 // ----------------------------------------------------------------------------
@@ -581,10 +637,16 @@ export type BackupData = {
   debts: (typeof debts.$inferSelect)[]
   debtPayments: (typeof debtPayments.$inferSelect)[]
   recurring: (typeof recurring.$inferSelect)[]
+  /** Newer tables by name. Missing in backups before v4. */
+  extra?: Record<string, unknown[]>
   settings: (typeof settings.$inferSelect)[]
 }
 
+/** Tables added after v3, parents before children. Backup and restore loop over them. */
+const EXTRA_TABLES = [categories]
+
 export async function exportData(): Promise<BackupData> {
+  const extra = Object.fromEntries(EXTRA_TABLES.map((table) => [getTableName(table), db.select().from(table).all()]))
   const [w, t, tr, p, d, dp, rec, s] = await Promise.all([
     db.select().from(wallets),
     db.select().from(transactions),
@@ -597,7 +659,7 @@ export async function exportData(): Promise<BackupData> {
   ])
   return {
     app: 'finx',
-    version: 3,
+    version: 4,
     exportedAt: now(),
     wallets: w,
     transactions: t,
@@ -607,6 +669,7 @@ export async function exportData(): Promise<BackupData> {
     debtPayments: dp,
     recurring: rec,
     settings: s,
+    extra,
   }
 }
 
@@ -650,9 +713,14 @@ export async function importData(raw: unknown): Promise<{
   const walletIds = new Set(data.wallets.map((w) => w.id))
   const personIds = new Set(data.persons.map((p) => p.id))
   const linkedWallet = (id: number | null) => (id != null && walletIds.has(id) ? id : null)
-  const transactionsIn = data.transactions.filter((t) => walletIds.has(t.walletId))
+  // An entry whose own category is not in the file must not join the next one made.
+  const own = data.extra?.[getTableName(categories)]
+  const ownKeys = new Set(Array.isArray(own) ? (own as { id: number }[]).map((c) => categoryKey(c.id)) : [])
+  const knownCategory = <T extends { category: string }>(row: T): T =>
+    /^c\d+$/.test(row.category) && !ownKeys.has(row.category) ? { ...row, category: 'other' } : row
+  const transactionsIn = data.transactions.filter((t) => walletIds.has(t.walletId)).map(knownCategory)
   const transfersOk = transfersIn.filter((t) => walletIds.has(t.fromWalletId) && walletIds.has(t.toWalletId))
-  const recurringOk = recurringIn.filter((r) => walletIds.has(r.walletId))
+  const recurringOk = recurringIn.filter((r) => walletIds.has(r.walletId)).map(knownCategory)
   const debtsIn = data.debts
     .filter((d) => personIds.has(d.personId))
     .map((d) => ({ ...d, walletId: linkedWallet(d.walletId) }))
@@ -671,6 +739,7 @@ export async function importData(raw: unknown): Promise<{
     tx.delete(wallets).where(all).run()
     tx.delete(persons).where(all).run()
     tx.delete(settings).where(all).run()
+    for (const table of [...EXTRA_TABLES].reverse()) tx.delete(table).where(all).run()
 
     // Insert parents → children. Explicit ids preserve the FK graph.
     for (const rows of chunks(data.persons)) tx.insert(persons).values(rows).run()
@@ -681,6 +750,14 @@ export async function importData(raw: unknown): Promise<{
     for (const rows of chunks(transfersOk)) tx.insert(transfers).values(rows).run()
     for (const rows of chunks(recurringOk)) tx.insert(recurring).values(rows).run()
     for (const rows of chunks(paymentsIn)) tx.insert(debtPayments).values(rows).run()
+    for (const table of EXTRA_TABLES) {
+      const rows = data.extra?.[getTableName(table)]
+      if (Array.isArray(rows))
+        for (const part of chunks(rows))
+          tx.insert(table)
+            .values(part as never)
+            .run()
+    }
   })
   return {
     wallets: data.wallets.length,

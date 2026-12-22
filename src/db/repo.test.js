@@ -47,7 +47,17 @@ const sqlFor = (entries) =>
 const runMigrations = (entries) => migrate(db, { journal: { entries }, migrations: sqlFor(entries) })
 await runMigrations(journal.entries)
 
-const TABLES = ['debt_payments', 'debts', 'recurring', 'transfers', 'transactions', 'wallets', 'persons', 'settings']
+const TABLES = [
+  'debt_payments',
+  'debts',
+  'recurring',
+  'transfers',
+  'transactions',
+  'wallets',
+  'persons',
+  'settings',
+  'categories',
+]
 const rows = (table) => raw.query(`SELECT * FROM ${table}`).all()
 const counts = () => Object.fromEntries(TABLES.map((t) => [t, rows(t).length]))
 const balance = (id) => raw.query('SELECT balance FROM wallets WHERE id = ?').get(id)?.balance
@@ -212,4 +222,47 @@ test('a very large backup imports completely', async () => {
   backup.transactions = Array.from({ length: 10_001 }, (_, i) => ({ ...tx, id: i + 1 }))
   expect(await repo.importData(backup)).toMatchObject({ transactions: 10_001 })
   expect(await repo.exportData()).toMatchObject({ transactions: backup.transactions })
+})
+
+test('own categories: the entry keeps its money when the category is deleted', async () => {
+  const key = await repo.createCategory({ type: 'expense', name: 'টিউশনি', icon: 'school' })
+  expect(key).toBe('c1')
+  await repo.addTransaction({ walletId: 1, type: 'expense', amount: 70, category: key })
+  const before = balance(1)
+  await repo.deleteCategory(1)
+  expect(rows('transactions').at(-1).category).toBe('other')
+  expect(balance(1)).toBe(before)
+})
+
+test('a changed category teaches the next entry from the same shop or with the same note', async () => {
+  const sms = { walletId: 1, type: 'expense', amount: 5, shop: 'BEST BUY', note: 'Payment' }
+  const id = await repo.addTransaction(sms)
+  expect(repo.learnedCategory('expense', { shop: 'BEST BUY' })).toBeNull()
+  await repo.updateTransaction(id, { category: 'groceries' })
+  expect(repo.learnedCategory('expense', { shop: 'BEST BUY' })).toBe('groceries')
+  expect(repo.learnedCategory('income', { shop: 'BEST BUY' })).toBeNull()
+  expect(repo.learnedCategory('expense', { shop: 'OTHER SHOP' })).toBeNull()
+  expect(repo.learnedCategory('expense', { note: 'payment' })).toBe('groceries')
+})
+
+test('correcting a balance adds one entry for the difference', async () => {
+  const before = rows('transactions').length
+  await repo.correctBalance(2, 1000, 'Cash count')
+  expect(balance(2)).toBe(1000)
+  expect(rows('transactions')).toHaveLength(before + 1)
+  await repo.correctBalance(2, 1000, 'Cash count')
+  expect(rows('transactions')).toHaveLength(before + 1)
+})
+
+test('a backup brings own categories back, and an old backup without them still opens', async () => {
+  await repo.createCategory({ type: 'income', name: 'Tips', icon: 'star' })
+  const backup = JSON.parse(JSON.stringify(await repo.exportData()))
+  await repo.deleteCategory(1)
+  await repo.importData(backup)
+  expect(rows('categories').map((c) => c.name)).toEqual(['Tips'])
+  backup.transactions[0].category = 'c999'
+  delete backup.extra
+  await repo.importData(backup)
+  expect(rows('categories')).toEqual([])
+  expect(rows('transactions').some((t) => /^c\d+$/.test(t.category))).toBe(false)
 })

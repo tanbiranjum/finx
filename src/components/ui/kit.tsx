@@ -1,0 +1,261 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
+import { Stack } from 'expo-router'
+import type { ReactNode } from 'react'
+import { Pressable, ScrollView, StyleSheet, type TextInputProps, View } from 'react-native'
+
+import { ThemedText } from '@/components/themed-text'
+import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
+import { FormScreen } from '@/components/ui/form-screen'
+import { TextInput } from '@/components/ui/text-input'
+import { Spacing } from '@/constants/theme'
+import { useFormat, useT } from '@/hooks/use-preferences'
+import { useTheme } from '@/hooks/use-theme'
+import type { WalletIconName } from '@/lib/categories'
+
+// Small shared pieces for the tool screens, so each screen only holds its own logic.
+
+/** A pushed screen: title, scrolling content, and one main button kept above the keyboard. */
+export function Page({
+  title,
+  action,
+  children,
+}: {
+  title: string
+  action?: { label: string; onPress: () => void; disabled?: boolean }
+  children: ReactNode
+}) {
+  return (
+    <FormScreen>
+      <Stack.Screen options={{ title }} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.page}
+        keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+      {action ? (
+        <Footer>
+          <Button {...action} />
+        </Footer>
+      ) : null}
+    </FormScreen>
+  )
+}
+
+/** The one big number of a screen. */
+export function Hero({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
+  const theme = useTheme()
+  return (
+    <View style={[styles.hero, { backgroundColor: theme.hero }]}>
+      <ThemedText type="small" themeColor="heroAccent">
+        {label}
+      </ThemedText>
+      <ThemedText themeColor="heroText" numberOfLines={1} adjustsFontSizeToFit style={styles.heroValue}>
+        {value}
+      </ThemedText>
+      {children}
+    </View>
+  )
+}
+
+export function Label({ children }: { children: ReactNode }) {
+  return (
+    <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+      {children}
+    </ThemedText>
+  )
+}
+
+export function Hint({ children, tone }: { children: ReactNode; tone?: 'expense' }) {
+  return (
+    <ThemedText type="small" themeColor={tone ?? 'textSecondary'}>
+      {children}
+    </ThemedText>
+  )
+}
+
+export function Card({ children }: { children: ReactNode }) {
+  return (
+    <ThemedView type="backgroundElement" style={styles.card}>
+      {children}
+    </ThemedView>
+  )
+}
+
+export function Row({
+  icon,
+  title,
+  subtitle,
+  value,
+  valueTone,
+  right,
+  onPress,
+  onLongPress,
+}: {
+  icon?: WalletIconName
+  title: string
+  subtitle?: string
+  value?: string
+  valueTone?: 'income' | 'expense' | 'textSecondary'
+  right?: ReactNode
+  onPress?: () => void
+  onLongPress?: () => void
+}) {
+  const theme = useTheme()
+  const body = (
+    <>
+      {icon ? (
+        <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>
+          <MaterialCommunityIcons name={icon} size={20} color={theme.text} />
+        </View>
+      ) : null}
+      <View style={styles.rowText}>
+        <ThemedText type="default">{title}</ThemedText>
+        {subtitle ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {subtitle}
+          </ThemedText>
+        ) : null}
+      </View>
+      {value ? (
+        <ThemedText type="smallBold" themeColor={valueTone}>
+          {value}
+        </ThemedText>
+      ) : null}
+      {right}
+    </>
+  )
+  if (!onPress && !onLongPress) return <View style={styles.row}>{body}</View>
+  return (
+    <Pressable style={styles.row} onPress={onPress} onLongPress={onLongPress} accessibilityRole="button">
+      {body}
+    </Pressable>
+  )
+}
+
+export function Field({ label, style, ...input }: TextInputProps & { label: string }) {
+  const theme = useTheme()
+  return (
+    <View style={styles.field}>
+      <Label>{label}</Label>
+      <TextInput
+        accessibilityLabel={label}
+        style={[styles.input, { backgroundColor: theme.backgroundElement }, style]}
+        {...input}
+      />
+    </View>
+  )
+}
+
+/** A field for money. Read it with `parseMoney`. */
+export function MoneyField(props: TextInputProps & { label: string }) {
+  const f = useFormat()
+  return <Field keyboardType="decimal-pad" placeholder={f.digits('0.00')} style={styles.money} {...props} />
+}
+
+export type ChipOption<T> = { value: T; label: string; icon?: WalletIconName }
+
+/** Pick one of a few options. */
+export function Chips<T extends string | number | null>({
+  options,
+  value,
+  onChange,
+}: {
+  options: ChipOption<T>[]
+  value: T
+  onChange: (value: T) => void
+}) {
+  const theme = useTheme()
+  return (
+    <View style={styles.chips}>
+      {options.map((o) => {
+        const on = o.value === value
+        const color = on ? theme.onAccent : theme.text
+        return (
+          <Pressable
+            key={String(o.value)}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            style={[styles.chip, { backgroundColor: on ? theme.accent : theme.backgroundElement }]}>
+            {o.icon ? <MaterialCommunityIcons name={o.icon} size={18} color={color} /> : null}
+            <ThemedText style={{ color, flexShrink: 1 }}>{o.label}</ThemedText>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+export function IconPicker({
+  icons,
+  value,
+  onChange,
+}: {
+  icons: WalletIconName[]
+  value: string
+  onChange: (icon: WalletIconName) => void
+}) {
+  const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
+  return (
+    <View style={styles.chips}>
+      {icons.map((icon, i) => {
+        const on = icon === value
+        return (
+          <Pressable
+            key={icon}
+            onPress={() => onChange(icon)}
+            accessibilityRole="radio"
+            accessibilityLabel={f.lang === 'bn' ? `${t.wallets.icon} ${f.digits(i + 1)}` : icon.replace(/-/g, ' ')}
+            accessibilityState={{ checked: on }}
+            style={[styles.iconPick, { backgroundColor: on ? theme.accent : theme.backgroundElement }]}>
+            <MaterialCommunityIcons name={icon} size={24} color={on ? theme.onAccent : theme.text} />
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+/** Quiet red text button at the end of a form or detail screen. */
+export function DeleteLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const theme = useTheme()
+  return (
+    <Pressable onPress={onPress} style={styles.delete} accessibilityRole="button">
+      <MaterialCommunityIcons name="trash-can-outline" size={18} color={theme.expense} />
+      <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  page: { padding: Spacing.three, gap: Spacing.three, paddingBottom: Spacing.five },
+  hero: { borderRadius: Spacing.four, padding: Spacing.four, gap: Spacing.one },
+  heroValue: { fontSize: 34, lineHeight: 52, fontWeight: '700' },
+  label: { marginBottom: Spacing.one },
+  card: { borderRadius: Spacing.four, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56, paddingVertical: Spacing.one },
+  rowText: { flex: 1, gap: 2 },
+  icon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  field: {},
+  input: { borderRadius: Spacing.three, padding: Spacing.three, fontSize: 16 },
+  money: { fontSize: 22, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    minHeight: 48,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.four,
+  },
+  iconPick: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  delete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.one, minHeight: 48 },
+})

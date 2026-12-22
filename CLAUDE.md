@@ -20,7 +20,7 @@ bunx tsc --noEmit      # type check (no package script for this)
 bun run db:generate    # generate a migration after editing src/db/schema.ts
 ```
 
-- `bun run test` runs `src/db/repo.test.js`, `src/lib/format.test.js` (money, dates, Bangla text, color contrast) and `src/lib/backup.test.js` (weekly backup, backup password, fake SMS rule). It passes `--isolate`, which plain `bun test` does not, and the files fail without it. The first runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun run test -t "name"`. They are `.js` because `@types/bun` is not installed.
+- `bun run test` runs `src/db/repo.test.js`, `src/lib/format.test.js` (money, dates, Bangla text, color contrast) , `src/lib/backup.test.js` (weekly backup, backup password, fake SMS rule) and `src/lib/quick.test.js` (one-line entry, Bangla number words, shops in SMS). It passes `--isolate`, which plain `bun test` does not, and the files fail without it. The first runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun run test -t "name"`. They are `.js` because `@types/bun` is not installed.
 - Do not run `reset-project`. It is the Expo starter script and it moves or deletes `src/`.
 - `/android` and `/ios` are generated and gitignored. Make native changes in `app.json` or `modules/`.
 - A release bump changes `version` in both `app.json` and `package.json`, plus `android.versionCode` in `app.json`.
@@ -45,9 +45,9 @@ Rules that keep money correct:
 ### Schema changes
 
 1. Edit `src/db/schema.ts`, then run `bun run db:generate`. Commit everything it changes in `drizzle/`. The `.sql` files are bundled through `babel.config.js` and `metro.config.js`.
-2. Migrations run on app start in `src/app/_layout.tsx`, which blocks the UI until they finish. The headless tasks below do not run them.
+2. Migrations run on app start in `src/app/_layout.tsx`, which blocks the UI until they finish. The headless tasks below call `ensureMigrated()` (`src/db/migrate.ts`), because after an update they can run before the app is opened.
 3. Watch for generated migrations that rebuild a table (create new, copy, `DROP TABLE`). Migrations run inside a transaction, where `PRAGMA foreign_keys=OFF` does nothing, so dropping a parent table would cascade and delete its child rows. Turn foreign keys off before `useMigrations` runs, or avoid the rebuild.
-4. For a new table
+4. For a new table, add it to `EXTRA_TABLES` in `src/db/repo.ts` (parents first), or backups will miss it.
 
 ### Entry points and background work
 
@@ -81,5 +81,7 @@ The PIN is optional. Its salted hash is in SecureStore, not SQLite, so it is not
 - Use `TextInput` from `src/components/ui/text-input.tsx`, not React Native's, so the font loads. Read typed numbers through `parseMoney` or `asciiDigits`, because people type Bangla digits.
 - Put a screen's one main button in `<Footer>` at the bottom. Wrap forms in `<FormScreen>`, or the keyboard covers that button. Live queries start as an empty list, so check `updatedAt` before showing an empty message.
 - App preferences are string key/value rows in the `settings` table. Display ones (look, mode, language, hide amounts, currency) come from `usePreferences()`, or `loadPreferences()` in headless code. For the rest, components use `useLiveQuery` and other code `getSetting`, and all writes use `setSetting`. The biometric toggle is in SecureStore instead.
+- Categories: entries store a built-in key or `c<id>` for one the user made. Read names and icons with `useCategories()`, not `categoryLabel`, or own categories show as a raw key.
+- Extra features are tools: add them to `TOOLS` in `src/lib/tools.ts`, a screen at `src/app/tools/<key>.tsx`, and texts under `tools.items`. Build the screens from `src/components/ui/kit.tsx`.
 - Receipts are stored as paths relative to the document directory. Load them with `resolveReceipt()`. Avatars are stored as absolute paths, so they can break after a reinstall. Backups contain only the database rows, not the image files.
 - React Compiler is enabled in `app.json`.

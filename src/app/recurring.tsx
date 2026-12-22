@@ -12,15 +12,16 @@ import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteRecurring, setRecurringActive } from '@/db/repo'
 import { recurring, wallets } from '@/db/schema'
+import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { categoryLabel } from '@/lib/categories'
 import { scheduleLabel } from '@/lib/recurrence'
 
 export default function RecurringScreen() {
   const theme = useTheme()
   const t = useT()
   const f = useFormat()
+  const categories = useCategories()
   const router = useRouter()
   const confirm = useConfirm()
 
@@ -57,7 +58,7 @@ export default function RecurringScreen() {
                 <Pressable style={styles.row} onPress={() => router.push(`/modals/recurring-form?id=${r.id}`)}>
                   <View style={styles.flex}>
                     <ThemedText type="default" numberOfLines={1}>
-                      {r.note?.trim() || categoryLabel(r.category, f.lang)}
+                      {r.note?.trim() || categories.label(r.category)}
                     </ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
                       {scheduleLabel(r.frequency, r.interval, r, f.lang)} · {walletName(r.walletId)}

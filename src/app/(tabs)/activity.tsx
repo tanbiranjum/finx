@@ -18,20 +18,23 @@ import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { transactions, wallets } from '@/db/schema'
+import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { categoryLabel, EXPENSE_CATEGORIES, INCOME_CATEGORIES, type WalletIconName } from '@/lib/categories'
+import type { WalletIconName } from '@/lib/categories'
 import { bounds, dayLabel, type Gran, groupByDay, periodLabel, shiftAnchor } from '@/lib/date-range'
+import { searchedAmount } from '@/lib/quick'
 
 type Filter = 'all' | 'income' | 'expense'
-const ALL_CATEGORIES = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES].filter(
-  (c, i, a) => a.findIndex((x) => x.key === c.key) === i,
-)
 
 export default function ActivityScreen() {
   const theme = useTheme()
   const t = useT()
   const f = useFormat()
+  const categories = useCategories()
+  const allCategories = [...categories.expense, ...categories.income].filter(
+    (c, i, a) => a.findIndex((x) => x.key === c.key) === i,
+  )
   const router = useRouter()
   const typeLabel: Record<Filter, string> = { all: t.common.all, income: t.common.income, expense: t.common.expense }
   const now = useMemo(() => new Date(), [])
@@ -72,28 +75,35 @@ export default function ActivityScreen() {
       .orderBy(desc(transactions.date)),
   )
 
+  const q = query.trim().toLowerCase().normalize('NFC')
+  const searching = q.length > 0
+
+  // Searching looks at every date, so an old entry is easy to find.
   const inRange = useMemo(() => {
+    if (searching) return data ?? []
     const { start, end } = bounds(gran, anchor)
     return (data ?? []).filter((t) => t.date >= start && t.date < end)
-  }, [data, gran, anchor])
-
-  const income = inRange.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
-  const spent = inRange.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+  }, [data, gran, anchor, searching])
 
   // A wallet deleted while selected must not keep filtering the list.
   const activeWallets = walletIds.filter((id) => walletList?.some((w) => w.id === id))
 
-  const q = query.trim().toLowerCase()
+  const number = searchedAmount(q)
   const rows = inRange.filter((x) => {
     if (filter !== 'all' && x.type !== filter) return false
     if (category && x.category !== category) return false
     if (activeWallets.length && !activeWallets.includes(x.walletId)) return false
     if (q) {
-      const hay = `${x.note ?? ''} ${categoryLabel(x.category, f.lang)} ${x.walletName ?? ''}`.toLowerCase()
-      if (!hay.includes(q)) return false
+      const hay = `${x.note ?? ''} ${categories.label(x.category)} ${x.walletName ?? ''}`.toLowerCase().normalize('NFC')
+      const amount = (x.amount / 100).toFixed(2)
+      if (!hay.includes(q) && !(number && amount.startsWith(number))) return false
     }
     return true
   })
+
+  const shown = searching ? rows : inRange
+  const income = shown.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
+  const spent = shown.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
 
   const groups = useMemo(() => groupByDay(rows), [rows])
 
@@ -117,7 +127,11 @@ export default function ActivityScreen() {
               style={styles.searchInput}
             />
             {query.length ? (
-              <Pressable onPress={() => setQuery('')} hitSlop={16}>
+              <Pressable
+                onPress={() => setQuery('')}
+                hitSlop={16}
+                accessibilityRole="button"
+                accessibilityLabel={t.activity.clearSearch}>
                 <MaterialCommunityIcons name="close-circle" size={16} color={theme.textSecondary} />
               </Pressable>
             ) : null}
@@ -132,31 +146,37 @@ export default function ActivityScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.topRow}>
-          <Pressable onPress={() => setPickerOpen(true)} style={styles.period}>
-            <ThemedText type="default" style={{ fontWeight: '700' }}>
-              {periodLabel(gran, anchor, f.lang)}
-            </ThemedText>
-            <MaterialCommunityIcons name="menu-down" size={18} color={theme.textSecondary} />
-          </Pressable>
-          <View style={styles.flex} />
-          <Pressable
-            onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, -1))}
-            accessibilityLabel={t.common.previous}
-            disabled={!canStep}
-            hitSlop={6}
-            style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
-            <MaterialCommunityIcons name="chevron-left" size={22} color={theme.text} />
-          </Pressable>
-          <Pressable
-            onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, 1))}
-            accessibilityLabel={t.common.next}
-            disabled={!canStep}
-            hitSlop={6}
-            style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
-            <MaterialCommunityIcons name="chevron-right" size={22} color={theme.text} />
-          </Pressable>
-        </View>
+        {searching ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {t.activity.searchingAll}
+          </ThemedText>
+        ) : (
+          <View style={styles.topRow}>
+            <Pressable onPress={() => setPickerOpen(true)} style={styles.period}>
+              <ThemedText type="default" style={{ fontWeight: '700' }}>
+                {periodLabel(gran, anchor, f.lang)}
+              </ThemedText>
+              <MaterialCommunityIcons name="menu-down" size={18} color={theme.textSecondary} />
+            </Pressable>
+            <View style={styles.flex} />
+            <Pressable
+              onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, -1))}
+              accessibilityLabel={t.common.previous}
+              disabled={!canStep}
+              hitSlop={6}
+              style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
+              <MaterialCommunityIcons name="chevron-left" size={22} color={theme.text} />
+            </Pressable>
+            <Pressable
+              onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, 1))}
+              accessibilityLabel={t.common.next}
+              disabled={!canStep}
+              hitSlop={6}
+              style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
+              <MaterialCommunityIcons name="chevron-right" size={22} color={theme.text} />
+            </Pressable>
+          </View>
+        )}
 
         {/* filter chips */}
         {(walletList ?? []).length > 1 || category ? (
@@ -188,7 +208,7 @@ export default function ActivityScreen() {
                   onPress={() => setCategory(null)}
                   style={[styles.chip, { backgroundColor: theme.backgroundElement, borderColor: theme.accent }]}>
                   <ThemedText type="small" style={{ fontWeight: '600' }}>
-                    {categoryLabel(category, f.lang)}
+                    {categories.label(category)}
                   </ThemedText>
                   <MaterialCommunityIcons name="close" size={14} color={theme.textSecondary} />
                 </Pressable>
@@ -311,7 +331,7 @@ export default function ActivityScreen() {
                   {t.common.all}
                 </ThemedText>
               </Pressable>
-              {ALL_CATEGORIES.map((c) => (
+              {allCategories.map((c) => (
                 <Pressable
                   key={c.key}
                   onPress={() => setCategory(c.key)}
@@ -329,7 +349,7 @@ export default function ActivityScreen() {
                   <ThemedText
                     type="small"
                     style={{ color: category === c.key ? theme.onAccent : theme.text, fontWeight: '600' }}>
-                    {categoryLabel(c.key, f.lang)}
+                    {categories.label(c.key)}
                   </ThemedText>
                 </Pressable>
               ))}

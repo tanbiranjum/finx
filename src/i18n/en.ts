@@ -40,6 +40,7 @@ export const en = {
     databaseError: 'Database error',
     previous: 'Previous',
     next: 'Next',
+    share: 'Share',
   },
 
   tabs: { home: 'Home', activity: 'Activity', wallets: 'Wallets', people: 'People', settings: 'Settings' },
@@ -57,7 +58,9 @@ export const en = {
 
   activity: {
     title: 'Activity',
-    search: 'Search',
+    search: 'Note, amount or category',
+    clearSearch: 'Clear search',
+    searchingAll: 'Searching all dates',
     type: 'Type',
     filter: 'Filter',
     reports: 'Reports',
@@ -218,6 +221,54 @@ export const en = {
     noExpense: 'No spending in this period.',
     last6: 'Last 6 months',
   },
+
+  quick: {
+    label: 'Write an entry in one line',
+    placeholder: 'Try: tea 20',
+    added: (entry: string) => `Added: ${entry}`,
+    addAgain: (entry: string) => `Add again: ${entry}`,
+  },
+
+  category: {
+    title: 'Categories',
+    add: 'New category',
+    edit: 'Edit category',
+    yours: 'Yours',
+    none: 'You have not made any yet.',
+    builtIn: 'Ready-made',
+    namePlaceholder: 'Tuition, bazar, pocket money…',
+    delete: 'Delete category',
+    deleteMessage: 'Its entries stay and move to “Other”.',
+  },
+
+  tools: {
+    title: 'Tools',
+    all: 'All tools',
+    intro: 'Tap the star to put a tool on Home.',
+    pin: (name: string) => `Show ${name} on Home`,
+    items: {
+      cash: { name: 'Cash counter', hint: 'Count your notes and fix your cash wallet' },
+      words: { name: 'Amount in words', hint: 'Bangla words for cheques and receipts' },
+    },
+  },
+
+  cash: {
+    total: 'You counted',
+    same: 'This matches your wallet.',
+    gap: (wallet: string, balance: string, gap: string, less: boolean) =>
+      `${wallet} shows ${balance}. You have ${gap} ${less ? 'less' : 'more'}.`,
+    set: (wallet: string) => `Correct ${wallet}`,
+    setTitle: (wallet: string, total: string) => `Set ${wallet} to ${total}?`,
+    less: (gap: string) => `FinX adds an expense of ${gap}, called “Cash count”.`,
+    more: (gap: string) => `FinX adds an income of ${gap}, called “Cash count”.`,
+    confirm: 'Correct it',
+    note: 'Cash count',
+    oneMore: (note: string) => `One more ${note} taka note`,
+    oneLess: (note: string) => `One less ${note} taka note`,
+    howMany: (note: string) => `How many ${note} taka notes`,
+  },
+
+  words: { hint: 'Press and hold the words to copy them.' },
 
   settings: {
     title: 'Settings',

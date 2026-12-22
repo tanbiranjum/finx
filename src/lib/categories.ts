@@ -41,16 +41,47 @@ export const INCOME_CATEGORIES: Category[] = [
   { key: 'other', icon: 'dots-horizontal-circle' },
 ]
 
+/** What an entry stores for a category the user made. */
+export const categoryKey = (id: number) => `c${id}`
+
 /** Category name in the given language. Unknown keys (from an old backup) show as they are. */
 export function categoryLabel(key: string, lang: Lang): string {
   const names: Record<string, string> = strings(lang).categories
   return names[key] ?? key
 }
 
-/** Categories as options for `Select`. */
-export function categoryOptions(list: Category[], lang: Lang) {
-  return list.map((c) => ({ ...c, label: categoryLabel(c.key, lang) }))
-}
+export const CATEGORY_ICONS: WalletIconName[] = [
+  'tag',
+  'star',
+  'tea',
+  'food-apple',
+  'fish',
+  'cow',
+  'rickshaw',
+  'bus',
+  'motorbike',
+  'book-open-variant',
+  'pencil',
+  'baby-carriage',
+  'dog',
+  'mosque',
+  'hands-pray',
+  'hand-heart',
+  'pill',
+  'hospital-building',
+  'content-cut',
+  'dumbbell',
+  'cricket',
+  'party-popper',
+  'ring',
+  'gold',
+  'sprout',
+  'tools',
+  'broom',
+  'store',
+  'account-tie',
+  'percent',
+]
 
 export const WALLET_COLORS = [
   '#10B981', // emerald

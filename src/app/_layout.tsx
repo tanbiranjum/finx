@@ -16,8 +16,10 @@ import { WidgetUpdater } from '@/components/widget-updater'
 import { FONT, Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import migrations from '@/db/migrations'
+import { CategoriesProvider } from '@/hooks/use-categories'
 import { PreferencesProvider, useT } from '@/hooks/use-preferences'
 import { useScheme, useTheme } from '@/hooks/use-theme'
+import { TOOLS } from '@/lib/tools'
 
 function GateView({ message }: { message: string }) {
   const theme = useTheme()
@@ -43,10 +45,19 @@ function RootNavigator() {
       <Stack.Screen name="person/[id]" options={{ headerShown: true, title: t.people.title }} />
       <Stack.Screen name="debt/[id]" options={{ headerShown: true, title: t.people.records }} />
       <Stack.Screen name="recurring" options={{ headerShown: true, title: t.recurring.title }} />
+      <Stack.Screen name="categories" options={{ headerShown: true, title: t.category.title }} />
+      <Stack.Screen name="tools/index" options={{ headerShown: true, title: t.tools.title }} />
+      {TOOLS.map(({ key }) => (
+        <Stack.Screen key={key} name={`tools/${key}`} options={{ headerShown: true, title: t.tools.items[key].name }} />
+      ))}
       <Stack.Screen name="reports" options={{ headerShown: true, title: t.reports.title }} />
       <Stack.Screen
         name="modals/transaction-form"
         options={{ presentation: 'modal', headerShown: true, title: t.tx.new }}
+      />
+      <Stack.Screen
+        name="modals/category-form"
+        options={{ presentation: 'modal', headerShown: true, title: t.category.add }}
       />
       <Stack.Screen
         name="modals/wallet-form"
@@ -142,7 +153,9 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.flex}>
       <PreferencesProvider>
-        <App />
+        <CategoriesProvider>
+          <App />
+        </CategoriesProvider>
       </PreferencesProvider>
     </GestureHandlerRootView>
   )

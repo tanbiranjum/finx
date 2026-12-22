@@ -1,0 +1,12 @@
+import type { WalletIconName } from '@/lib/categories'
+
+/** Settings key: the tools shown on Home, as a comma list. */
+export const PINNED_TOOLS_KEY = 'tools'
+
+/** Every tool on the Tools page. Its name and hint are in `t.tools.items[key]`, its screen is `/tools/<key>`. */
+export const TOOLS = [
+  { key: 'cash', icon: 'cash-multiple' },
+  { key: 'words', icon: 'format-text' },
+] as const satisfies { key: string; icon: WalletIconName }[]
+
+export type ToolKey = (typeof TOOLS)[number]['key']

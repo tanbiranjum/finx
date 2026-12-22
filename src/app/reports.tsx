@@ -11,14 +11,12 @@ import { ThemedView } from '@/components/themed-view'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { transactions, wallets } from '@/db/schema'
+import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { categoryLabel, EXPENSE_CATEGORIES, INCOME_CATEGORIES, type WalletIconName } from '@/lib/categories'
 import { bounds, type Gran, periodLabel, shiftAnchor } from '@/lib/date-range'
 
 type CatType = 'expense' | 'income'
-
-const CAT_META = new Map([...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES].map((c) => [c.key, c]))
 
 /** Horizontal proportion bar with a colored fill. */
 function Bar({ pct, color, track }: { pct: number; color: string; track: string }) {
@@ -33,6 +31,7 @@ export default function ReportsScreen() {
   const theme = useTheme()
   const t = useT()
   const f = useFormat()
+  const { label, icon } = useCategories()
   const now = useMemo(() => new Date(), [])
 
   const [gran, setGran] = useState<Gran>('month')
@@ -205,19 +204,14 @@ export default function ReportsScreen() {
             </ThemedText>
           ) : (
             categories.rows.map((r) => {
-              const meta = CAT_META.get(r.key)
               const pct = (r.amount / categories.total) * 100
               const color = catType === 'expense' ? theme.expense : theme.income
               return (
                 <View key={r.key} style={styles.catRow}>
                   <View style={styles.catTop}>
                     <View style={styles.catLeft}>
-                      <MaterialCommunityIcons
-                        name={(meta?.icon ?? 'dots-horizontal-circle') as WalletIconName}
-                        size={18}
-                        color={theme.text}
-                      />
-                      <ThemedText type="default">{categoryLabel(r.key, f.lang)}</ThemedText>
+                      <MaterialCommunityIcons name={icon(r.key)} size={18} color={theme.text} />
+                      <ThemedText type="default">{label(r.key)}</ThemedText>
                       <ThemedText type="small" themeColor="textSecondary">
                         {f.digits(pct.toFixed(0))}%
                       </ThemedText>

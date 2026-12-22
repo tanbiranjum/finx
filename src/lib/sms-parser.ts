@@ -13,6 +13,8 @@ export type ParsedSms = {
   amount: number // minor units (BDT * 100); for bKash the fee is folded in
   balance?: number // minor units, the bank's stated balance (informational)
   note?: string // e.g. "ATM TXN"
+  shop?: string // who was paid, in capitals; lets FinX learn a category
+  category?: string // when the kind of message already tells it
 }
 
 const INCOME_WORDS = ['deposit', 'credit', 'received', 'refund']
@@ -48,7 +50,13 @@ export function parseCityBankSms(body: string): ParsedSms | null {
     .filter(Boolean)
   const note = lines[1]
 
+  // No `shop`: that line is the same for every store, so it would teach the wrong thing.
   return { type, amount, balance, note }
+}
+
+/** One spelling per shop, so "Best Buy " and "BEST BUY" are the same. */
+function shopName(raw?: string): string | undefined {
+  return raw?.replace(/\s+/g, ' ').trim().toUpperCase() || undefined
 }
 
 /**
@@ -104,7 +112,12 @@ export function parseBkashSms(body: string): ParsedSms | null {
   const balMatch = body.match(/Balance:?\s*Tk\.?\s*([\d,]+(?:\.\d+)?)/i)
   const balance = balMatch ? toMinor(balMatch[1]) : undefined
 
-  return { type, amount, balance, note: bkashNote(body) }
+  const note = bkashNote(body)
+  const paidTo = body.match(
+    /\b(?:payment of|send money|sent|cash out)\b.*?\bto\s+(.+?)(?=\s+(?:is\s+)?successful|(?<!\b(?:dr|md|mr|mrs|ms|st|prof))\.\s|\.$|,|\s+ref\b|\s+fee\b|$)/is,
+  )
+  const category = note === 'Mobile Recharge' ? 'phone' : note === 'Bill Payment' ? 'bills' : undefined
+  return { type, amount, balance, note, shop: shopName(paidTo?.[1]), category }
 }
 
 /**
@@ -148,5 +161,5 @@ export function parseStanChartSms(body: string): ParsedSms | null {
   else if (transferTo) note = `Transfer to ${transferTo[1].trim()}`
   else if (/deposited/i.test(body)) note = 'Deposit'
 
-  return { type, amount, balance, note }
+  return { type, amount, balance, note, shop: shopName(at?.[1] ?? transferTo?.[1]) }
 }

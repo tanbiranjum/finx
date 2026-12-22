@@ -17,10 +17,12 @@ type Props = {
   placeholder?: string
   /** Sheet heading. */
   title?: string
+  /** An extra row at the top, such as "New category". */
+  action?: { label: string; onPress: () => void }
 }
 
 /** A tappable field that opens a bottom-sheet list — good for long option sets. */
-export function Select({ options, value, onChange, placeholder, title }: Props) {
+export function Select({ options, value, onChange, placeholder, title, action }: Props) {
   const theme = useTheme()
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -48,6 +50,19 @@ export function Select({ options, value, onChange, placeholder, title }: Props) 
               </ThemedText>
             ) : null}
             <ScrollView showsVerticalScrollIndicator={false} style={styles.list}>
+              {action ? (
+                <Pressable
+                  style={styles.row}
+                  onPress={() => {
+                    setOpen(false)
+                    action.onPress()
+                  }}>
+                  <View style={styles.rowLeft}>
+                    <MaterialCommunityIcons name="plus" size={20} color={theme.accent} />
+                    <ThemedText style={{ color: theme.accent, fontWeight: '700' }}>{action.label}</ThemedText>
+                  </View>
+                </Pressable>
+              ) : null}
               {options.map((o) => {
                 const on = o.key === value
                 return (

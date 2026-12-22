@@ -1,7 +1,8 @@
 import { and, eq, gte } from 'drizzle-orm'
 
 import { db } from '@/db/client'
-import { addTransaction, findWalletBySmsSender, getSetting } from '@/db/repo'
+import { ensureMigrated } from '@/db/migrate'
+import { addTransaction, findWalletBySmsSender, getSetting, learnedCategory } from '@/db/repo'
 import { transactions } from '@/db/schema'
 import { runAutoBackup } from '@/lib/backup'
 import { bankForSender } from '@/lib/banks'
@@ -40,13 +41,15 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
     .limit(1)
   if (dupe) return
 
+  const { shop } = parsed
   const txId = await addTransaction({
     walletId: wallet.id,
     type: parsed.type,
     amount: parsed.amount,
-    category: 'other',
+    category: (shop && learnedCategory(parsed.type, { shop })) ?? parsed.category ?? 'other',
     note: parsed.note,
     smsBody: body,
+    shop,
   })
 
   const { lang, currency } = loadPreferences()
@@ -74,6 +77,7 @@ async function warnIfFake(sms: IncomingSms): Promise<void> {
 
 /** Headless task entry (registered in index.js) for every SMS, also when the app is killed. */
 export async function smsImportTask(data: IncomingSms) {
+  await ensureMigrated().catch(() => {})
   // Each step stands alone: a failed one must not stop the next or crash the task.
   for (const step of [warnIfFake, importSms, () => runAutoBackup()]) await step(data).catch(() => {})
 }
