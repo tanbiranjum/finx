@@ -4,8 +4,8 @@ import { StyleSheet, View } from 'react-native'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { formatDate } from '@/lib/format'
 
 type Props = {
   direction: 'out' | 'in'
@@ -17,8 +17,10 @@ type Props = {
 
 export function TransferRow({ direction, amount, otherName, note, date }: Props) {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const signed = direction === 'in' ? amount : -amount
-  const label = direction === 'in' ? `From ${otherName}` : `To ${otherName}`
+  const label = direction === 'in' ? t.transfer.fromName(otherName) : t.transfer.toName(otherName)
   return (
     <View style={styles.row}>
       <View style={[styles.badge, { backgroundColor: theme.backgroundElement }]}>
@@ -26,10 +28,10 @@ export function TransferRow({ direction, amount, otherName, note, date }: Props)
       </View>
       <View style={styles.middle}>
         <ThemedText type="default" numberOfLines={1}>
-          {note?.trim() || 'Transfer'}
+          {note?.trim() || t.transfer.title}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {label} · {formatDate(date)}
+          {label} · {f.date(date)}
         </ThemedText>
       </View>
       <Money value={signed} showPlus type="smallBold" themeColor="textSecondary" />

@@ -7,32 +7,32 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteRecurring, setRecurringActive } from '@/db/repo'
 import { recurring, wallets } from '@/db/schema'
-import { useCurrency } from '@/hooks/use-currency'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { categoryLabel } from '@/lib/categories'
-import { formatDate, formatMoney } from '@/lib/format'
 import { scheduleLabel } from '@/lib/recurrence'
 
 export default function RecurringScreen() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
   const confirm = useConfirm()
-  const currency = useCurrency()
 
   const { data: rules } = useLiveQuery(db.select().from(recurring))
   const { data: walletRows } = useLiveQuery(db.select().from(wallets))
-  const walletName = (id: number) => walletRows?.find((w) => w.id === id)?.name ?? 'Wallet'
+  const walletName = (id: number) => walletRows?.find((w) => w.id === id)?.name ?? t.common.wallet
   const list = rules ?? []
 
   const remove = async (id: number) => {
     const ok = await confirm({
-      title: 'Delete recurring?',
-      message: 'Stops future auto-posts. Already-posted transactions are kept.',
-      confirmLabel: 'Delete',
+      title: t.recurring.delete,
+      message: t.recurring.deleteMessage,
     })
     if (ok) await deleteRecurring(id)
   }
@@ -41,12 +41,12 @@ export default function RecurringScreen() {
     <ThemedView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <ThemedText type="small" themeColor="textSecondary">
-          Rules that automatically post a transaction on a schedule.
+          {t.recurring.intro}
         </ThemedText>
 
         {list.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-            No recurring transactions yet.
+            {t.recurring.empty}
           </ThemedText>
         ) : (
           list.map((r) => {
@@ -57,23 +57,18 @@ export default function RecurringScreen() {
                 <Pressable style={styles.row} onPress={() => router.push(`/modals/recurring-form?id=${r.id}`)}>
                   <View style={styles.flex}>
                     <ThemedText type="default" numberOfLines={1}>
-                      {r.note?.trim() || categoryLabel(r.category)}
+                      {r.note?.trim() || categoryLabel(r.category, f.lang)}
                     </ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
-                      {scheduleLabel(r.frequency, r.interval, {
-                        weekday: r.weekday,
-                        dayOfMonth: r.dayOfMonth,
-                        month: r.month,
-                      })}{' '}
-                      · {walletName(r.walletId)}
+                      {scheduleLabel(r.frequency, r.interval, r, f.lang)} · {walletName(r.walletId)}
                     </ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
-                      {r.active ? `Next: ${formatDate(r.nextRun)}` : 'Paused'}
+                      {r.active ? t.recurring.next(f.date(r.nextRun)) : t.recurring.paused}
                     </ThemedText>
                   </View>
                   <ThemedText type="default" style={{ color, fontWeight: '700' }}>
                     {sign}
-                    {formatMoney(r.amount, currency)}
+                    {f.money(r.amount)}
                   </ThemedText>
                 </Pressable>
                 <View style={styles.actions}>
@@ -82,10 +77,10 @@ export default function RecurringScreen() {
                     onValueChange={(on) => setRecurringActive(r.id, on)}
                     trackColor={{ true: theme.accent }}
                   />
-                  <Pressable onPress={() => remove(r.id)} hitSlop={8} style={styles.delete}>
+                  <Pressable onPress={() => remove(r.id)} hitSlop={14} style={styles.delete}>
                     <MaterialCommunityIcons name="trash-can-outline" size={18} color={theme.expense} />
                     <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
-                      Delete
+                      {t.common.delete}
                     </ThemedText>
                   </Pressable>
                 </View>
@@ -93,14 +88,10 @@ export default function RecurringScreen() {
             )
           })
         )}
-
-        <Button
-          variant="primary"
-          label="New recurring"
-          style={{ marginTop: Spacing.two }}
-          onPress={() => router.push('/modals/recurring-form')}
-        />
       </ScrollView>
+      <Footer>
+        <Button label={t.recurring.new} onPress={() => router.push('/modals/recurring-form')} />
+      </Footer>
     </ThemedView>
   )
 }
@@ -108,7 +99,7 @@ export default function RecurringScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.three, gap: Spacing.two, paddingBottom: Spacing.six },
-  card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
+  card: { borderRadius: Spacing.four, padding: Spacing.three, gap: Spacing.two },
   dim: { opacity: 0.6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   flex: { flex: 1, gap: 2 },

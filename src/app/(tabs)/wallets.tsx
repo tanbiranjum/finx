@@ -8,16 +8,20 @@ import { EmptyState } from '@/components/empty-state'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
 import { WalletCard } from '@/components/wallet-card'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { wallets } from '@/db/schema'
+import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 
 export default function WalletsScreen() {
   const theme = useTheme()
+  const t = useT()
   const router = useRouter()
-  const { data } = useLiveQuery(db.select().from(wallets))
+  const { data, updatedAt } = useLiveQuery(db.select().from(wallets))
   const list = data ?? []
   const total = list.reduce((s, w) => s + w.balance, 0)
 
@@ -27,32 +31,26 @@ export default function WalletsScreen() {
         <SafeAreaView edges={['top']} style={styles.body}>
           <View style={styles.head}>
             <View>
-              <ThemedText type="subtitle">Wallets</ThemedText>
-              <Money value={total} type="small" themeColor="textSecondary" />
+              <ThemedText type="subtitle">{t.wallets.title}</ThemedText>
+              <Money hideable value={total} type="small" themeColor="textSecondary" />
             </View>
-            <View style={styles.headBtns}>
-              {list.length >= 2 ? (
-                <Pressable
-                  onPress={() => router.push('/modals/transfer-form')}
-                  style={[styles.iconBtn, { backgroundColor: theme.backgroundElement }]}>
-                  <MaterialCommunityIcons name="swap-horizontal" size={20} color={theme.text} />
-                </Pressable>
-              ) : null}
+            {list.length >= 2 ? (
               <Pressable
-                onPress={() => router.push('/modals/wallet-form')}
-                style={[styles.add, { backgroundColor: theme.accent }]}>
-                <MaterialCommunityIcons name="plus" size={18} color={theme.onAccent} />
-                <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>Add</ThemedText>
+                onPress={() => router.push('/modals/transfer-form')}
+                accessibilityRole="button"
+                style={[styles.iconBtn, { backgroundColor: theme.backgroundElement }]}>
+                <MaterialCommunityIcons name="swap-horizontal" size={20} color={theme.text} />
+                <ThemedText type="small">{t.common.transfer}</ThemedText>
               </Pressable>
-            </View>
+            ) : null}
           </View>
 
-          {list.length === 0 ? (
+          {!updatedAt ? null : list.length === 0 ? (
             <EmptyState
               icon="wallet-plus"
-              title="No wallets yet"
-              message="Create your first wallet to start tracking your money, income and spending."
-              actionLabel="Add wallet"
+              title={t.wallets.emptyTitle}
+              message={t.wallets.emptyMessage}
+              actionLabel={t.wallets.add}
               onAction={() => router.push('/modals/wallet-form')}
             />
           ) : (
@@ -71,6 +69,11 @@ export default function WalletsScreen() {
           )}
         </SafeAreaView>
       </ScrollView>
+      {list.length ? (
+        <Footer inTabs>
+          <Button label={t.wallets.add} onPress={() => router.push('/modals/wallet-form')} />
+        </Footer>
+      ) : null}
     </ThemedView>
   )
 }
@@ -80,21 +83,13 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.three, paddingBottom: Spacing.six },
   body: { gap: Spacing.three },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headBtns: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   iconBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Spacing.three,
-  },
-  add: {
     flexDirection: 'row',
+    gap: Spacing.two,
+    minHeight: 48,
+    paddingHorizontal: Spacing.three,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.half,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
     borderRadius: Spacing.three,
   },
   list: { gap: Spacing.two, marginTop: Spacing.two },

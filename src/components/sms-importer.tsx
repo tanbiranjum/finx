@@ -5,6 +5,7 @@ import { PermissionsAndroid, Platform } from 'react-native'
 
 import { db } from '@/db/client'
 import { settings } from '@/db/schema'
+import { usePreferences } from '@/hooks/use-preferences'
 import { ensureNotificationPermission, setupNotifications } from '@/lib/notifications'
 import { SMS_IMPORT_KEY } from '@/lib/sms-import'
 
@@ -18,6 +19,7 @@ export { SMS_IMPORT_KEY } from '@/lib/sms-import'
  */
 export function SmsImporter() {
   const { data } = useLiveQuery(db.select().from(settings).where(eq(settings.key, SMS_IMPORT_KEY)))
+  const { lang } = usePreferences()
   const enabled = data?.[0]?.value === '1'
 
   useEffect(() => {
@@ -26,13 +28,13 @@ export function SmsImporter() {
     ;(async () => {
       const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS)
       if (cancelled || granted !== PermissionsAndroid.RESULTS.GRANTED) return
-      await setupNotifications()
+      await setupNotifications(lang)
       await ensureNotificationPermission()
     })()
     return () => {
       cancelled = true
     }
-  }, [enabled])
+  }, [enabled, lang])
 
   return null
 }

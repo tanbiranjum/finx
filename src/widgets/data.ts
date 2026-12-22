@@ -1,7 +1,8 @@
-import { eq, gte } from 'drizzle-orm'
+import { gte } from 'drizzle-orm'
 
 import { db } from '@/db/client'
-import { settings, transactions, wallets } from '@/db/schema'
+import { transactions, wallets } from '@/db/schema'
+import { loadPreferences } from '@/lib/preferences'
 import type { BalanceWidgetData } from './balance-widget'
 
 function monthStart(): number {
@@ -18,6 +19,5 @@ export async function getWidgetData(): Promise<BalanceWidgetData> {
   const income = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
   const spend = txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
 
-  const [c] = await db.select().from(settings).where(eq(settings.key, 'currency'))
-  return { total, income, spend, currency: c?.value ?? 'BDT' }
+  return { total, income, spend, prefs: loadPreferences() }
 }

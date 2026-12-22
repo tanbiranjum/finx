@@ -3,23 +3,30 @@ import { eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { ColorPicker } from '@/components/color-picker'
 import { ThemedText } from '@/components/themed-text'
-import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
+import { FormScreen } from '@/components/ui/form-screen'
+import { TextInput } from '@/components/ui/text-input'
 import { WalletIconBadge } from '@/components/wallet-icon-badge'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { createWallet, updateWallet } from '@/db/repo'
 import { wallets } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { BANKS } from '@/lib/banks'
 import { WALLET_COLORS, WALLET_ICONS, type WalletIconName } from '@/lib/categories'
+import { readableOn } from '@/lib/color'
 import { parseMoney } from '@/lib/format'
 
 export default function WalletFormScreen() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
   const params = useLocalSearchParams<{ id?: string }>()
   const editId = params.id ? Number(params.id) : null
@@ -72,42 +79,40 @@ export default function WalletFormScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: editId ? 'Edit wallet' : 'New wallet' }} />
+    <FormScreen>
+      <Stack.Screen options={{ title: editId ? t.wallets.editWallet : t.wallets.newWallet }} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         <ThemedText type="small" themeColor="textSecondary">
-          Name
+          {t.common.name}
         </ThemedText>
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="e.g. Cash, Bank"
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+          placeholder={t.wallets.namePlaceholder}
+          style={[styles.input, { backgroundColor: theme.backgroundElement }]}
           autoFocus={!editId}
         />
 
         {editId ? null : (
           <>
             <ThemedText type="small" themeColor="textSecondary">
-              Opening balance
+              {t.wallets.opening}
             </ThemedText>
             <TextInput
               value={opening}
               onChangeText={setOpening}
-              placeholder="0.00"
-              placeholderTextColor={theme.textSecondary}
+              placeholder={f.digits('0.00')}
               keyboardType="decimal-pad"
-              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+              style={[styles.input, { backgroundColor: theme.backgroundElement }]}
             />
           </>
         )}
 
         <ThemedText type="small" themeColor="textSecondary">
-          Color
+          {t.wallets.color}
         </ThemedText>
         <View style={styles.colors}>
           {/* Rainbow disk → custom color picker */}
@@ -121,7 +126,7 @@ export default function WalletFormScreen() {
               styles.disk,
               isCustom && { backgroundColor: color, borderColor: theme.text, borderWidth: 3 },
             ]}>
-            <MaterialCommunityIcons name="palette" size={22} color={isCustom ? '#ffffff' : theme.text} />
+            <MaterialCommunityIcons name="palette" size={22} color={isCustom ? readableOn(color) : '#ffffff'} />
           </Pressable>
           {WALLET_COLORS.map((c) => (
             <Pressable
@@ -143,7 +148,7 @@ export default function WalletFormScreen() {
               <View style={styles.pickerActions}>
                 <Pressable onPress={() => setPickerOpen(false)} style={styles.pickerBtn}>
                   <ThemedText themeColor="textSecondary" style={{ fontWeight: '600' }}>
-                    Cancel
+                    {t.common.cancel}
                   </ThemedText>
                 </Pressable>
                 <Pressable
@@ -152,7 +157,7 @@ export default function WalletFormScreen() {
                     setPickerOpen(false)
                   }}
                   style={[styles.pickerBtn, { backgroundColor: theme.accent, borderRadius: Spacing.three }]}>
-                  <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>Use color</ThemedText>
+                  <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>{t.wallets.useColor}</ThemedText>
                 </Pressable>
               </View>
             </Pressable>
@@ -160,7 +165,7 @@ export default function WalletFormScreen() {
         </Modal>
 
         <ThemedText type="small" themeColor="textSecondary">
-          Icon
+          {t.wallets.icon}
         </ThemedText>
         <View style={styles.icons}>
           {WALLET_ICONS.map((ic) => (
@@ -174,13 +179,13 @@ export default function WalletFormScreen() {
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
-          Auto-import SMS from
+          {t.wallets.smsFrom}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-          Transactions from this bank’s SMS are added to this wallet automatically (Android).
+          {t.wallets.smsHint}
         </ThemedText>
         <View style={styles.chips}>
-          {[{ id: null, label: 'None', supported: true }, ...BANKS].map((b) => {
+          {[{ id: null, label: t.common.none, supported: true }, ...BANKS].map((b) => {
             const active = smsSender === b.id
             return (
               <Pressable
@@ -193,32 +198,25 @@ export default function WalletFormScreen() {
                 ]}>
                 <ThemedText style={{ color: active ? theme.onAccent : theme.text }}>
                   {b.label}
-                  {b.supported ? '' : ' (soon)'}
+                  {b.supported ? '' : ` (${t.wallets.soon})`}
                 </ThemedText>
               </Pressable>
             )
           })}
         </View>
-
-        <Pressable
-          onPress={save}
-          disabled={!canSave}
-          style={[styles.save, { backgroundColor: theme.accent, opacity: canSave ? 1 : 0.5 }]}>
-          <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>
-            {editId ? 'Save changes' : 'Save wallet'}
-          </ThemedText>
-        </Pressable>
       </ScrollView>
-    </ThemedView>
+      <Footer>
+        <Button label={editId ? t.common.saveChanges : t.wallets.save} disabled={!canSave} onPress={save} />
+      </Footer>
+    </FormScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   content: { padding: Spacing.three, gap: Spacing.two },
   input: { borderRadius: Spacing.three, padding: Spacing.three, fontSize: 16, marginBottom: Spacing.two },
   colors: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginVertical: Spacing.two },
-  swatch: { width: 40, height: 40, borderRadius: 20 },
+  swatch: { width: 48, height: 48, borderRadius: 24 },
   disk: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -239,6 +237,5 @@ const styles = StyleSheet.create({
   iconWrap: { borderRadius: 18, borderWidth: 3, borderColor: 'transparent', padding: 2 },
   hint: { marginBottom: Spacing.one },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginVertical: Spacing.two },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: Spacing.four },
-  save: { marginTop: Spacing.four, padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
+  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: Spacing.three, borderRadius: Spacing.four },
 })

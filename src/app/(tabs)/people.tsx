@@ -8,15 +8,19 @@ import { EmptyState } from '@/components/empty-state'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { debts, persons } from '@/db/schema'
+import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 
 export default function PeopleScreen() {
   const theme = useTheme()
+  const t = useT()
   const router = useRouter()
-  const { data: personRows } = useLiveQuery(db.select().from(persons))
+  const { data: personRows, updatedAt } = useLiveQuery(db.select().from(persons))
   const { data: debtRows } = useLiveQuery(db.select().from(debts))
 
   // Net per person: +ve = they owe you, -ve = you owe them.
@@ -33,21 +37,14 @@ export default function PeopleScreen() {
     <ThemedView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <SafeAreaView edges={['top']} style={styles.body}>
-          <View style={styles.head}>
-            <ThemedText type="subtitle">People</ThemedText>
-            <Pressable
-              onPress={() => router.push('/modals/person-form')}
-              style={[styles.add, { backgroundColor: theme.accent }]}>
-              <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>+ Add</ThemedText>
-            </Pressable>
-          </View>
+          <ThemedText type="subtitle">{t.people.title}</ThemedText>
 
-          {list.length === 0 ? (
+          {!updatedAt ? null : list.length === 0 ? (
             <EmptyState
               icon="account-group"
-              title="No people yet"
-              message="Add people to track money you lend to or borrow from them."
-              actionLabel="Add person"
+              title={t.people.emptyTitle}
+              message={t.people.emptyMessage}
+              actionLabel={t.people.add}
               onAction={() => router.push('/modals/person-form')}
             />
           ) : (
@@ -66,7 +63,7 @@ export default function PeopleScreen() {
                     <View style={styles.middle}>
                       <ThemedText type="default">{p.name}</ThemedText>
                       <ThemedText type="small" themeColor="textSecondary">
-                        {net === 0 ? 'Settled' : net > 0 ? 'Owes you' : 'You owe'}
+                        {net === 0 ? t.common.settled : net > 0 ? t.common.owesYou : t.common.youOwe}
                       </ThemedText>
                     </View>
                     <Money value={net} signed={net !== 0} type="smallBold" />
@@ -77,6 +74,11 @@ export default function PeopleScreen() {
           )}
         </SafeAreaView>
       </ScrollView>
+      {list.length ? (
+        <Footer inTabs>
+          <Button label={t.people.add} onPress={() => router.push('/modals/person-form')} />
+        </Footer>
+      ) : null}
     </ThemedView>
   )
 }
@@ -85,15 +87,13 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.three, paddingBottom: Spacing.six },
   body: { gap: Spacing.three },
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  add: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: Spacing.three },
   list: { gap: Spacing.two, marginTop: Spacing.two },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
     padding: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: Spacing.four,
   },
   middle: { flex: 1, gap: 2 },
 })

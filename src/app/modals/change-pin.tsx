@@ -7,11 +7,13 @@ import { verifyPin } from '@/auth/secure'
 import { PinPad } from '@/components/pin-pad'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { useT } from '@/hooks/use-preferences'
 
 type Step = 'current' | 'new' | 'confirm'
 
 export default function ChangePin() {
   const router = useRouter()
+  const t = useT()
   const { authenticateBiometric, biometricAvailable, pinSet, setupPin } = useAuth()
   // No PIN yet → this screen sets one; skip the "current PIN" step.
   const [step, setStep] = useState<Step>(pinSet ? 'current' : 'new')
@@ -45,9 +47,9 @@ export default function ChangePin() {
   }
 
   const titles: Record<Step, { title: string; subtitle: string }> = {
-    current: { title: 'Current PIN', subtitle: 'Enter your existing PIN' },
-    new: { title: 'New PIN', subtitle: 'Choose a new 4-digit PIN' },
-    confirm: { title: 'Confirm PIN', subtitle: 'Re-enter the new PIN' },
+    current: { title: t.pin.current, subtitle: t.pin.currentHint },
+    new: { title: t.pin.new, subtitle: t.pin.newHint },
+    confirm: { title: t.pin.confirm, subtitle: t.pin.confirmHint },
   }
 
   return (
@@ -61,7 +63,7 @@ export default function ChangePin() {
           step === 'current' && biometricAvailable ? (
             <Pressable onPress={handleForgot} hitSlop={12}>
               <ThemedText type="link" themeColor="accent">
-                Forgot PIN? Use biometric
+                {t.pin.forgotBiometric}
               </ThemedText>
             </Pressable>
           ) : null

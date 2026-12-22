@@ -9,15 +9,19 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deletePerson } from '@/db/repo'
 import { debts, persons } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { formatDate } from '@/lib/format'
 
 export default function PersonDetail() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
   const confirm = useConfirm()
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -35,7 +39,7 @@ export default function PersonDetail() {
     .reduce((s, d) => s + (d.type === 'lend' ? d.outstanding : -d.outstanding), 0)
 
   const confirmDeletePerson = async () => {
-    if (await confirm({ title: 'Delete person', message: 'Removes this person and all their debts.' })) {
+    if (await confirm({ title: t.people.delete, message: t.people.deleteMessage })) {
       await deletePerson(personId)
       router.back()
     }
@@ -44,7 +48,7 @@ export default function PersonDetail() {
   if (!person) {
     return (
       <ThemedView style={styles.container}>
-        <ThemedText style={styles.empty}>Person not found.</ThemedText>
+        <ThemedText style={styles.empty}>{t.people.notFound}</ThemedText>
       </ThemedView>
     )
   }
@@ -55,7 +59,10 @@ export default function PersonDetail() {
         options={{
           title: person.name,
           headerRight: () => (
-            <Pressable onPress={() => router.push(`/modals/person-form?id=${personId}`)} hitSlop={10}>
+            <Pressable
+              onPress={() => router.push(`/modals/person-form?id=${personId}`)}
+              hitSlop={14}
+              accessibilityLabel={t.common.edit}>
               <MaterialCommunityIcons name="pencil" size={22} color={theme.accent} />
             </Pressable>
           ),
@@ -77,30 +84,23 @@ export default function PersonDetail() {
             </View>
           </View>
           <ThemedText type="small" style={{ color: theme.heroAccent }}>
-            {net === 0 ? 'Settled' : net > 0 ? 'Owes you' : 'You owe'}
+            {net === 0 ? t.common.settled : net > 0 ? t.common.owesYou : t.common.youOwe}
           </ThemedText>
-          <Money value={Math.abs(net)} themeColor="heroText" style={styles.heroAmount} />
-        </View>
-
-        <View style={styles.actions}>
-          <Pressable
-            onPress={() => router.push(`/modals/debt-form?personId=${personId}`)}
-            style={[styles.action, { backgroundColor: theme.accent }]}>
-            <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>+ Lend / Borrow</ThemedText>
-          </Pressable>
-          <Pressable
-            onPress={confirmDeletePerson}
-            style={[styles.action, { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText style={{ color: theme.expense, fontWeight: '700' }}>Delete</ThemedText>
-          </Pressable>
+          <Money
+            value={Math.abs(net)}
+            themeColor="heroText"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.heroAmount}
+          />
         </View>
 
         <ThemedText type="subtitle" style={styles.sectionTitle}>
-          Debts
+          {t.people.records}
         </ThemedText>
         {list.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-            No debts recorded with {person.name}.
+            {t.people.empty(person.name)}
           </ThemedText>
         ) : (
           <View style={styles.list}>
@@ -113,20 +113,29 @@ export default function PersonDetail() {
                   { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
                 ]}>
                 <View style={styles.debtTop}>
-                  <ThemedText type="default">
-                    {d.type === 'lend' ? 'Lent' : 'Borrowed'}
+                  <ThemedText type="default" style={styles.debtTitle}>
+                    {d.type === 'lend' ? t.debt.lent : t.debt.borrowed}
                     {d.note ? ` · ${d.note}` : ''}
                   </ThemedText>
                   <Money value={d.type === 'lend' ? d.outstanding : -d.outstanding} signed type="smallBold" />
                 </View>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {formatDate(d.date)} · {d.status === 'settled' ? 'Settled' : 'Open'} · tap for details
+                  {f.date(d.date)} · {d.status === 'settled' ? t.common.settled : t.common.open}
                 </ThemedText>
               </Pressable>
             ))}
           </View>
         )}
+
+        <Pressable onPress={confirmDeletePerson} style={styles.deleteBtn}>
+          <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
+            {t.people.delete}
+          </ThemedText>
+        </Pressable>
       </ScrollView>
+      <Footer>
+        <Button label={t.people.lendBorrow} onPress={() => router.push(`/modals/debt-form?personId=${personId}`)} />
+      </Footer>
     </ThemedView>
   )
 }
@@ -137,12 +146,12 @@ const styles = StyleSheet.create({
   hero: { borderRadius: Spacing.four, padding: Spacing.four, gap: Spacing.one },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.two },
   flex: { flex: 1, gap: 2 },
-  heroAmount: { fontSize: 36, fontWeight: '700', lineHeight: 42 },
-  actions: { flexDirection: 'row', gap: Spacing.three },
-  action: { flex: 1, paddingVertical: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
-  sectionTitle: { fontSize: 24, lineHeight: 30, marginTop: Spacing.two },
+  heroAmount: { fontSize: 34, fontWeight: '700', lineHeight: 52 },
+  deleteBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  sectionTitle: { fontSize: 22, lineHeight: 34, marginTop: Spacing.two },
   list: { gap: Spacing.two },
-  debt: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },
-  debtTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  debt: { borderRadius: Spacing.four, padding: Spacing.three, gap: Spacing.one },
+  debtTitle: { flex: 1 },
+  debtTop: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'space-between', alignItems: 'center' },
   empty: { paddingVertical: Spacing.four, textAlign: 'center' },
 })

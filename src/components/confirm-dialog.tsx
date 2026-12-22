@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native'
 
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 
 type ConfirmOptions = {
@@ -19,6 +20,7 @@ const ConfirmContext = createContext<ConfirmFn | null>(null)
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const theme = useTheme()
+  const t = useT()
   const [opts, setOpts] = useState<ConfirmOptions | null>(null)
   const resolver = useRef<((v: boolean) => void) | null>(null)
 
@@ -42,9 +44,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       <Modal visible={opts !== null} transparent animationType="fade" onRequestClose={() => close(false)}>
         <Pressable style={styles.backdrop} onPress={() => close(false)}>
-          <Pressable
-            style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
-            onPress={() => {}}>
+          <Pressable style={[styles.card, { backgroundColor: theme.backgroundElement }]} onPress={() => {}}>
             <ThemedText type="subtitle" style={styles.title}>
               {opts?.title}
             </ThemedText>
@@ -58,13 +58,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               <Pressable
                 onPress={() => close(false)}
                 style={[styles.btn, { backgroundColor: theme.backgroundSelected }]}>
-                <ThemedText style={styles.btnText}>{opts?.cancelLabel ?? 'Cancel'}</ThemedText>
+                <ThemedText style={styles.btnText}>{opts?.cancelLabel ?? t.common.cancel}</ThemedText>
               </Pressable>
               <Pressable
                 onPress={() => close(true)}
                 style={[styles.btn, { backgroundColor: destructive ? theme.expense : theme.accent }]}>
-                <ThemedText style={[styles.btnText, { color: destructive ? '#ffffff' : theme.onAccent }]}>
-                  {opts?.confirmLabel ?? 'Delete'}
+                <ThemedText style={[styles.btnText, { color: theme.onAccent }]}>
+                  {opts?.confirmLabel ?? t.common.delete}
                 </ThemedText>
               </Pressable>
             </View>
@@ -93,13 +93,12 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     borderRadius: Spacing.four,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.four,
     gap: Spacing.two,
   },
-  title: { fontSize: 22, lineHeight: 28 },
+  title: { fontSize: 22, lineHeight: 34 },
   message: { marginBottom: Spacing.two },
   actions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
   btn: { flex: 1, paddingVertical: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
-  btnText: { fontWeight: '700' },
+  btnText: { fontWeight: '700', textAlign: 'center' },
 })

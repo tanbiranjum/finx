@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>FinX next plan</title>
+<meta name="claude:search" content="A feature plan and theme preview for a personal finance phone app. Switch between two light, fresh looks and between English and Bangla on three sample phone screens, then tick favourite feature ideas and copy the list. Bright flat colours. Also a product roadmap, mockup and idea board.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--on:#fff;--ground:#c9f3e4;--card:#a5ead2;--ink:#073b30;--soft:#416960;--main:#08745a;--tint:#e4f9f1;--pop:#c2415b;--line:#cbe5dc}
+:root[data-look=sky]{--ground:#cbe9ff;--card:#a8daff;--ink:#0c2f4e;--soft:#476479;--main:#1262ab;--tint:#e6f4ff;--pop:#c4432b;--line:#cde0ee}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 'Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}
+.top{background:var(--ground);transition:background .25s}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.08;margin-block:0 10px}h2{font-size:clamp(27px,3.4vw,36px);line-height:1.15;margin-block:0 8px}h3{font-size:20px;line-height:1.3;margin:0}
+p{margin-block:0 14px}.lead{max-width:1160px}.lead p{max-width:62ch}
+.pick{display:flex;flex-wrap:wrap;gap:10px 28px;margin-block:18px 26px}fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}legend{float:left;font-weight:600;margin-right:4px}
+button{font:600 16px 'Hind Siliguri',system-ui,sans-serif;min-height:44px;padding:8px 18px;border-radius:99px;border:2px solid var(--main);background:#fff;color:var(--main);cursor:pointer}
+button[aria-pressed=true],.copy{background:var(--main);color:var(--on)}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:20px;justify-items:center}
+figure{margin:0;width:100%;max-width:330px;display:flex;flex-direction:column}figcaption{margin-top:12px;font-size:16px}
+.ph{background:#fff;border:8px solid var(--ink);border-radius:36px;padding:18px 14px 12px;height:560px;display:flex;flex-direction:column;gap:12px;overflow:hidden;font-size:15px;line-height:1.35}
+.ph b{font-weight:600}.hero{background:var(--card);border-radius:22px;padding:14px 16px}.big{font-size:29px;font-weight:700;line-height:1.25}.two{display:flex;justify-content:space-between;gap:8px}
+.tint{background:var(--tint);border-radius:18px;padding:12px 14px}.bar{height:10px;border-radius:9px;background:#fff;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--main)}
+.row{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.row>span:nth-child(2){flex:1}.dot{width:34px;height:34px;border-radius:12px;background:var(--tint);color:var(--main);display:grid;place-items:center;font-weight:700;flex:none}
+small{font-size:13px;color:var(--soft);display:block}.up{color:var(--main);font-weight:600}.dn{color:var(--pop);font-weight:600}.cta{margin-top:auto;background:var(--main);color:var(--on);border-radius:18px;text-align:center;padding:12px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{background:var(--tint);border-radius:99px;padding:5px 11px}.chips .on{background:var(--main);color:var(--on)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;flex:1}.keys span{background:var(--tint);border-radius:14px;display:grid;place-items:center;font-size:21px;font-weight:600}
+.type{border:2px solid var(--main);border-radius:16px;padding:10px 14px;font-size:19px}.msg{background:var(--card);border-radius:18px 18px 4px 18px;padding:12px 14px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px 34px}.facts p{margin:4px 0 0}
+.phase{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:10px 40px;padding-block:26px;border-top:2px solid var(--ink)}
+ul{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}label{display:flex;gap:14px;padding:13px 0;cursor:pointer}input{width:24px;height:24px;accent-color:var(--main);flex:none;margin:2px 0 0}
+label b{font-size:18px}.size{font-size:14px;font-weight:600;background:var(--tint);border-radius:99px;padding:2px 10px;white-space:nowrap}
+.top .size{background:#fff}.end{background:var(--card)}.end textarea{width:100%;font:16px/1.5 inherit;font-family:inherit;border:2px solid var(--main);border-radius:16px;padding:14px;background:#fff;color:var(--ink);min-height:120px}
+@media(max-width:700px){.phase{grid-template-columns:minmax(0,1fr)}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<section class="band top"><div class="lead"><h1>FinX, lighter and in Bangla</h1><p>Try a look and a language. The three phones change with you. Names and amounts are samples.</p></div>
+<div class="pick"><fieldset id="looks"><legend>Look</legend></fieldset><fieldset id="langs"><legend>Language</legend></fieldset></div>
+<div class="phones" id="phones"></div></section>
+
+<section class="band"><h2>How 36 features stay easy</h2><div class="facts">
+<div><h3>Five tabs, always</h3><p>New features never add a tab.</p></div>
+<div><h3>A Tools page</h3><p>Extras like Rent khata are off until you turn them on, so Home stays clean.</p></div>
+<div><h3>One big number, one main button</h3><p>Each screen has one job.</p></div>
+<div><h3>Easy to read</h3><p>Everyday words, strong contrast, and large touch areas.</p></div>
+</div></section>
+
+<section class="band top"><h2>What I found in the app today</h2><p>These gaps shaped the ideas.</p><div class="facts">
+<div><h3>Bank SMS all land in "Other"</h3><p>FinX imports the message, but never picks a category. Reports then say very little.</p></div>
+<div><h3>The bank's balance is read, then ignored</h3><p>The SMS often states your real balance. FinX could use it to spot missing entries.</p></div>
+<div><h3>There are no budgets</h3><p>The app shows what you spent. It can't yet say what is safe to spend.</p></div>
+<div><h3>Categories are fixed</h3><p>People can't add their own, such as "Tuition" or "Bazar".</p></div>
+</div></section>
+
+<section class="band"><h2>Your 36 picks, in seven releases</h2><p>Each release is useful by itself. Small, medium and large show how much work each idea is.</p><div id="plan"></div></section>
+
+<section class="band end"><h2>Your picks</h2><p>Copy this and paste it back to me in the chat.</p><textarea id="out" readonly aria-label="Your picks"></textarea><p style="margin-top:12px"><button class="copy" id="copy">Copy my picks</button></p></section>
+
+<script>{
+const $=i=>document.getElementById(i),root=document.documentElement
+const looks={dew:['Morning dew','শিশির'],sky:['Autumn sky','শরতের আকাশ']},langs={en:'English',bn:'বাংলা'}
+const plan=[
+['Fresh start','Do this first, because every later screen uses it.',[
+['look','Two fresh light themes','Morning dew and Autumn sky, both in Settings so people can choose. Each gets a matching dark mode.','Medium'],
+['bangla','Full Bangla','A language switch in Settings. Bangla text, dates and digits (১২৩), and lakh commas (১,২৪,৫৬০). Also covers the widget and notifications.','Large'],
+['cats','Your own categories','Add, rename and choose an icon.','Medium']]],
+['Less typing','Typing every expense is the reason most often given for quitting these apps.',[
+['quick','Type it like you say it','Write "cha 20" or "চা ২০". FinX fills in the amount and category. The mic on your phone keyboard can make it work by voice.','Medium'],
+['learn','Categories that learn','Mark one shop as Groceries, and the next SMS from it is sorted the same way.','Medium'],
+['repeat','One-tap repeats','Your most common entries sit on Home as buttons, such as "Rickshaw 40".','Small'],
+['search','Search','Find any entry by note, amount or category.','Small']]],
+['Know where you stand','Turn past numbers into a simple answer for today.',[
+['safe','Safe to spend today','Set a monthly budget. Home shows one number for today. The widget can show it too.','Medium'],
+['truth','Balance check','Compare FinX with the balance in the bank SMS. If they differ, it says "You may have missed ৳350".','Medium'],
+['ahead','Month-end guess','Uses your repeating bills to show what may be left on the last day.','Medium']]],
+['Made for Bangladesh','This is where FinX can feel different from global apps.',[
+['khata','Baki khata','Due dates for lent money, and a polite Bangla reminder you send by WhatsApp or SMS.','Medium'],
+['banks','More banks and wallets','Nagad, Rocket and others. I need real sample messages, with private details removed.','Medium'],
+['teach','Teach FinX a new SMS','Paste a message, tap the amount, and FinX learns that format. New banks then need no app update.','Large'],
+['fees','Fee meter','Adds up your cash-out and transfer fees for the month.','Small'],
+['mess','Mess and bazar split','Shared meals and bazar costs for flatmates, on one phone.','Large'],
+['samity','Samity and DPS tracker','Instalments paid, next due date and total saved.','Medium']]],
+['Joy','Small things people show their friends.',[
+['jar','Clay bank (মাটির ব্যাংক)','A savings goal drawn as a clay bank that fills up, then breaks open when you reach it.','Medium'],
+['story','Month story','A few bright cards about your month, saved as a picture. Amounts can be hidden.','Medium'],
+['eid','Eid planner','A short-term budget for gifts, clothes and travel.','Small'],
+['zakat','Zakat helper','Adds up your wallets. You enter the current nisab yourself. It is a helper, not a religious ruling.','Small'],
+['hide','Hide amounts','Tap the balance to blur it when others can see your screen.','Small']]],
+['Safety','Quiet work that protects people\'s data.',[
+['auto','Automatic backup','Saves a copy to your chosen folder every week.','Medium'],
+['lock','Password on backups','Today the backup is a plain file that anyone can open.','Medium']]]]
+const fresh=[
+['Everyday money','Small helpers for daily problems.',[
+['fake','Fake SMS alert','A message says "You have received Tk 5,000" but it came from a normal phone number, not bKash. FinX warns you before you send anything back. It can miss some tricks, so it will never say a message is safe.','Medium'],
+['notes','Cash counter','Tap how many 1000, 500 and 100 taka notes you have. FinX adds them up and corrects your cash wallet.','Small'],
+['price','Bazar price memory','Save what you paid for rice, onion or eggs. Next time you see "last time ৳110 a kilo".','Medium'],
+['meter','Prepaid meter tracker','Log each electricity recharge. FinX guesses how many days it will last.','Small'],
+['words','Amount in Bangla words','Shows ১,২৪,৫৬০ as "এক লাখ চব্বিশ হাজার পাঁচশ ষাট". Handy for cheques and receipts.','Small']]],
+['Family and festivals','Money here is often about people.',[
+['hal','Halkhata (হালখাতা)','Each Pohela Boishakh, FinX closes the old baki khata, shows who still owes what, and makes a bright invitation card to send.','Medium'],
+['cow','Qurbani share split','Split the cow, feed, transport and butcher costs across up to seven shares.','Small'],
+['gift','Gift khata','Remember who gave what at a wedding or akika, so you know what to give back.','Small'],
+['amma','Amma mode','Very large text, three big buttons, and Bangla only. Made for parents and grandparents.','Medium']]],
+['Earning and home','For students, landlords and families abroad.',[
+['rent','Rent khata','For landlords: rent, gas, water and electricity for each flat, with a Bangla receipt to share.','Medium'],
+['abroad','Money from abroad','When remittance arrives, split it into family, house, savings and loan in one tap.','Medium'],
+['gold','Gold in bhori','Keep gold in bhori and ana. You type today\'s price and see its value.','Small'],
+['tax','Bangladesh fiscal year','Reports by fiscal year, with the new dates built in: July to June now, nine months in 2027-28, then April to March from 2028-29.','Small']]]]
+const item=Object.fromEntries([...plan,...fresh].flatMap(p=>p[2]).map(f=>[f[0],f]))
+const releases=[
+['1.2 Fresh','The new look and Bangla touch every screen, so they go first.',['look','bangla','hide']],
+['1.3 Safe','Protect people\'s data before the big changes start.',['auto','lock','fake']],
+['1.4 Fast','Make adding an entry take seconds.',['quick','cats','learn','repeat','search','notes','words']],
+['1.5 Clear','Answer "how am I doing?" at a glance.',['safe','truth','ahead','fees','meter','tax']],
+['1.6 Deshi','The features global apps don\'t have.',['khata','banks','teach','samity','hal','gift']],
+['1.7 Together and joy','Sharing, saving and celebrating.',['mess','jar','story','eid','zakat','cow']],
+['1.8 Home and family','For parents, landlords and families with someone abroad.',['amma','rent','abroad','price','gold']]
+].map(([h,w,ids])=>[h,w,ids.map(i=>item[i])])
+const all=releases.flatMap(p=>p[2])
+const best=releases.flatMap(p=>p[2]).map(f=>f[0])
+let s={look:'dew',lang:'en',on:best}
+try{const o=JSON.parse(localStorage.finxPlan3);if(looks[o.look]&&langs[o.lang]&&Array.isArray(o.on))s=o}catch{}
+const save=()=>{try{localStorage.finxPlan3=JSON.stringify(s)}catch{}}
+const num=t=>s.lang==='bn'?t.replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]):t
+const T=(e,b)=>num(s.lang==='bn'?b:e)
+const row=(i,a,b,m,c)=>`<div class="row"><span class="dot">${i}</span><span><b>${a}</b><small>${b}</small></span><span class="${c}">${m}</span></div>`
+function phones(){
+ const cap=(a,b)=>`<figcaption><b>${a}</b><br>${b}</figcaption>`
+ const keys=['1','2','3','4','5','6','7','8','9','.','0','⌫']
+ $('phones').lang=s.lang
+ $('phones').innerHTML=`
+<figure><div class="ph"><div class="hero"><small style="color:inherit">${T('Total balance','মোট ব্যালেন্স')}</small><div class="big">৳${num('1,24,560')}</div><div class="two"><span>${T('Income','আয়')}<br><b>৳${num('45,000')}</b></span><span>${T('Spent','খরচ')}<br><b>৳${num('18,440')}</b></span></div></div>
+<div class="tint"><small>${T('Safe to spend today','আজ খরচ করতে পারেন')}</small><b style="font-size:22px">৳${num('680')}</b><div class="bar"><i style="width:61%"></i></div><small style="margin-top:6px">${T('৳11,560 left of ৳30,000, 17 days to go','৳30,000 এর মধ্যে ৳11,560 বাকি, আর 17 দিন')}</small></div>
+<div>${row(T('B','বা'),T('Bazar','বাজার'),T('bKash, today','বিকাশ, আজ'),'−৳'+num('850'),'dn')}${row(T('T','চা'),T('Tea','চা'),T('Cash, today','নগদ টাকা, আজ'),'−৳'+num('20'),'dn')}${row(T('S','বে'),T('Salary','বেতন'),T('City Bank','সিটি ব্যাংক'),'+৳'+num('45,000'),'up')}</div>
+<div class="cta">${T('Add entry','নতুন হিসাব')}</div></div>${cap('Home','One clear number for today.')}</figure>
+<figure><div class="ph"><b style="font-size:20px">${T('Quick add','ঝটপট যোগ')}</b><div class="type">${T('cha 20','চা ২০')}</div><div class="tint two"><span><small>${T('Got it','বুঝেছি')}</small><b>${T('Food, Tea','খাবার, চা')}</b></span><b class="dn" style="font-size:22px">−৳${num('20')}</b></div>
+<div class="chips"><span class="on">${T('Cash','নগদ টাকা')}</span><span>${T('bKash','বিকাশ')}</span><span>${T('City Bank','সিটি ব্যাংক')}</span></div><div class="keys">${keys.map(k=>`<span>${num(k)}</span>`).join('')}</div><div class="cta">${T('Save','সেভ করুন')}</div></div>${cap('Quick add','Type it like you say it.')}</figure>
+<figure><div class="ph"><b style="font-size:20px">${T('Baki khata','বাকি খাতা')}</b><div class="hero"><small style="color:inherit">${T('You will get','আপনি পাবেন')}</small><div class="big">৳${num('3,500')}</div></div>
+<div>${row(T('R','র'),T('Rafi','রাফি'),T('Due in 2 days','2 দিন বাকি'),'৳'+num('2,000'),'up')}${row(T('M','মি'),T('Mitu','মিতু'),T('No due date','তারিখ নেই'),'৳'+num('1,500'),'up')}</div>
+<small>${T('Reminder to Rafi','রাফিকে মনে করিয়ে দিন')}</small><div class="msg">${T('Hi Rafi, hope you are well. A small reminder about the ৳2,000. Whenever it is easy for you.','রাফি, আশা করি ভালো আছ। ৳2,000 এর কথাটা একটু মনে করিয়ে দিলাম। সুবিধামতো দিও।')}</div><div class="cta">${T('Send reminder','রিমাইন্ডার পাঠান')}</div></div>${cap('Baki khata','Ask for money back without the awkwardness.')}</figure>`}
+function picks(){$('out').value=`Look: ${looks[s.look][0]}\nFeatures:\n`+(all.filter(f=>s.on.includes(f[0])).map(f=>'- '+f[1]).join('\n')||'- none yet')}
+function show(){root.dataset.look=s.look;for(const b of document.querySelectorAll('[data-k]'))b.setAttribute('aria-pressed',s[b.dataset.k]===b.dataset.v);phones();picks();save()}
+$('looks').insertAdjacentHTML('beforeend',Object.entries(looks).map(([k,[a,b]])=>`<button data-k="look" data-v="${k}">${a} <span lang="bn">${b}</span></button>`).join(''))
+$('langs').insertAdjacentHTML('beforeend',Object.entries(langs).map(([k,a])=>`<button data-k="lang" data-v="${k}" lang="${k}">${a}</button>`).join(''))
+const list=g=>g.map(([h,w,f])=>`<div class="phase"><div><h3>${h}</h3><p>${w}</p></div><ul>${f.map(([i,a,b,z])=>`<li><label for="f-${i}"><input type="checkbox" id="f-${i}" ${s.on.includes(i)?'checked':''}><span><b>${a}</b> <span class="size">${z}</span><br>${b}</span></label></li>`).join('')}</ul></div>`).join('')
+$('plan').innerHTML=list(releases)
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){s[b.dataset.k]=b.dataset.v;show()}})
+document.addEventListener('change',()=>{s.on=[...document.querySelectorAll('input:checked')].map(i=>i.id.slice(2));picks();save()})
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('out').value);$('copy').textContent='Copied'}catch{$('out').select();$('copy').textContent='Press copy on your keyboard'}setTimeout(()=>$('copy').textContent='Copy my picks',2000)})
+show()
+}</script></body></html>

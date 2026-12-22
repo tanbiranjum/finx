@@ -20,7 +20,7 @@ bunx tsc --noEmit      # type check (no package script for this)
 bun run db:generate    # generate a migration after editing src/db/schema.ts
 ```
 
-- `bun test` runs the only test file, `src/db/repo.test.js`. It runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun test -t "name"`. It is `.js` because `@types/bun` is not installed.
+- `bun test` runs `src/db/repo.test.js` and `src/lib/format.test.js` (money, dates, Bangla text, color contrast). The first runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun test -t "name"`. They are `.js` because `@types/bun` is not installed.
 - Do not run `reset-project`. It is the Expo starter script and it moves or deletes `src/`.
 - `/android` and `/ios` are generated and gitignored. Make native changes in `app.json` or `modules/`.
 - A release bump changes `version` in both `app.json` and `package.json`, plus `android.versionCode` in `app.json`.
@@ -69,7 +69,10 @@ The PIN is optional. Its salted hash is in SecureStore, not SQLite, so it is not
 ### UI conventions
 
 - Routes are in `src/app` (typed routes on). Forms are modal routes in `src/app/modals`. Register new non-tab screens in `_layout.tsx` for their title and presentation.
-- Use `useTheme()` (`src/hooks/use-theme.ts`) for colors, `Spacing` (`src/constants/theme.ts`) for spacing, `useConfirm()` for dialogs instead of `Alert`, and `useCurrency()` or `<Money>` for amounts.
-- App preferences are string key/value rows in the `settings` table. Components read them with `useLiveQuery`, other code with `getSetting`, and all writes use `setSetting`. The biometric toggle is in SecureStore instead.
+- Colors are `Colors[look][mode]` in `src/constants/theme.ts`. Use `useTheme()` (`src/hooks/use-theme.ts`), `Spacing` (`src/constants/theme.ts`) for spacing, `useConfirm()` for dialogs instead of `Alert`, and `<Money>` or `useFormat()` for amounts, dates and digits. `<Money hideable>` obeys the hide-amounts setting.
+- All UI text lives in `src/i18n/en.ts` and `src/i18n/bn.ts` (same keys, checked by the types). Read it with `useT()`, or `strings(lang)` outside React. Never use `toLocaleString`: Android formats Bangla differently between phones.
+- Use `TextInput` from `src/components/ui/text-input.tsx`, not React Native's, so the font loads. Read typed numbers through `parseMoney` or `asciiDigits`, because people type Bangla digits.
+- Put a screen's one main button in `<Footer>` at the bottom. Wrap forms in `<FormScreen>`, or the keyboard covers that button. Live queries start as an empty list, so check `updatedAt` before showing an empty message.
+- App preferences are string key/value rows in the `settings` table. Display ones (look, mode, language, hide amounts, currency) come from `usePreferences()`, or `loadPreferences()` in headless code. For the rest, components use `useLiveQuery` and other code `getSetting`, and all writes use `setSetting`. The biometric toggle is in SecureStore instead.
 - Receipts are stored as paths relative to the document directory. Load them with `resolveReceipt()`. Avatars are stored as absolute paths, so they can break after a reinstall. Backups contain only the database rows, not the image files.
 - React Compiler is enabled in `app.json`.

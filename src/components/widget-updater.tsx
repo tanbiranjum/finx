@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 
 import { db } from '@/db/client'
 import { transactions, wallets } from '@/db/schema'
+import { usePreferences } from '@/hooks/use-preferences'
 import { updateBalanceWidget } from '@/widgets/update'
 
 function monthStart(): number {
@@ -13,15 +14,17 @@ function monthStart(): number {
 
 /**
  * Keeps the Android home-screen balance widget in sync: re-pushes whenever a
- * wallet balance or this month's transactions change. Mounted once at root.
+ * wallet balance, this month's transactions, or a display preference changes. Mounted once at root.
  */
 export function WidgetUpdater() {
   const { data: ws } = useLiveQuery(db.select().from(wallets))
   const { data: txs } = useLiveQuery(db.select().from(transactions).where(gte(transactions.date, monthStart())))
 
+  const prefs = usePreferences()
+
   useEffect(() => {
     updateBalanceWidget()
-  }, [ws, txs])
+  }, [ws, txs, prefs])
 
   return null
 }

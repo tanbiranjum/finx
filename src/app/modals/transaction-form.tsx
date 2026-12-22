@@ -4,17 +4,22 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Image } from 'expo-image'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
+import { FormScreen } from '@/components/ui/form-screen'
 import { Select } from '@/components/ui/select'
+import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { addTransaction, updateTransaction } from '@/db/repo'
 import { transactions, wallets } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/lib/categories'
+import { categoryOptions, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/lib/categories'
 import { parseMoney } from '@/lib/format'
 import { captureReceiptPhoto, pickReceiptFromLibrary, resolveReceipt } from '@/lib/receipt'
 
@@ -22,11 +27,13 @@ type Type = 'income' | 'expense'
 
 export default function TransactionForm() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
   const navigation = useNavigation()
   const params = useLocalSearchParams<{ walletId?: string; id?: string }>()
   const editId = params.id ? Number(params.id) : null
-  const { data: walletRows } = useLiveQuery(db.select().from(wallets))
+  const { data: walletRows, updatedAt } = useLiveQuery(db.select().from(wallets))
   const list = walletRows ?? []
 
   // When editing, load the existing row once and prefill the form from it.
@@ -53,17 +60,17 @@ export default function TransactionForm() {
     if (existing && !prefilled.current) {
       prefilled.current = true
       setType(existing.type)
-      setAmount((existing.amount / 100).toFixed(2))
+      setAmount(f.digits((existing.amount / 100).toFixed(2)))
       setWalletId(existing.walletId)
       setCategory(existing.category)
       setNote(existing.note ?? '')
       setReceipt(existing.receipt ?? null)
     }
-  }, [existing])
+  }, [existing, f])
 
   useEffect(() => {
-    navigation.setOptions({ title: editId !== null ? 'Edit transaction' : 'New transaction' })
-  }, [navigation, editId])
+    navigation.setOptions({ title: editId !== null ? t.tx.edit : t.tx.new })
+  }, [navigation, editId, t])
 
   const effectiveWallet = walletId ?? list[0]?.id ?? null
   const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
@@ -100,64 +107,61 @@ export default function TransactionForm() {
     if (uri) setReceipt(uri)
   }
 
+  if (!updatedAt) return <ThemedView style={styles.container} />
+
   if (list.length === 0) {
     return (
       <ThemedView style={styles.container}>
         <View style={styles.content}>
           <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-            Create a wallet first before adding transactions.
+            {t.wallets.needWalletTx}
           </ThemedText>
-          <Pressable
-            onPress={() => router.replace('/modals/wallet-form')}
-            style={[styles.save, { backgroundColor: theme.accent }]}>
-            <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>New wallet</ThemedText>
-          </Pressable>
+          <Button label={t.wallets.newWallet} onPress={() => router.replace('/modals/wallet-form')} />
         </View>
       </ThemedView>
     )
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <FormScreen>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         {/* income / expense toggle */}
         <View style={[styles.segment, { backgroundColor: theme.backgroundElement }]}>
-          {(['expense', 'income'] as Type[]).map((t) => (
+          {(['expense', 'income'] as Type[]).map((k) => (
             <Pressable
-              key={t}
+              key={k}
               onPress={() => {
-                setType(t)
+                setType(k)
                 setCategory('other')
               }}
               style={[
                 styles.segItem,
-                type === t && { backgroundColor: t === 'income' ? theme.income : theme.expense },
+                type === k && { backgroundColor: k === 'income' ? theme.income : theme.expense },
               ]}>
-              <ThemedText style={{ color: type === t ? '#fff' : theme.text, fontWeight: '700' }}>
-                {t === 'income' ? 'Income' : 'Expense'}
+              <ThemedText style={{ color: type === k ? theme.onAccent : theme.text, fontWeight: '700' }}>
+                {k === 'income' ? t.common.income : t.common.expense}
               </ThemedText>
             </Pressable>
           ))}
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
-          Amount
+          {t.common.amount}
         </ThemedText>
         <TextInput
           value={amount}
           onChangeText={setAmount}
-          placeholder="0.00"
-          placeholderTextColor={theme.textSecondary}
+          placeholder={f.digits('0.00')}
           keyboardType="decimal-pad"
           autoFocus
-          style={[styles.amount, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+          style={[styles.amount, { backgroundColor: theme.backgroundElement }]}
         />
 
         <ThemedText type="small" themeColor="textSecondary">
-          Wallet
+          {t.common.wallet}
         </ThemedText>
         <View style={styles.chips}>
           {list.map((w) => (
@@ -177,33 +181,37 @@ export default function TransactionForm() {
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
-          Category
+          {t.common.category}
         </ThemedText>
-        <Select title="Category" options={categories} value={category} onChange={setCategory} />
+        <Select
+          title={t.common.category}
+          options={categoryOptions(categories, f.lang)}
+          value={category}
+          onChange={setCategory}
+        />
 
         <ThemedText type="small" themeColor="textSecondary">
-          Note (optional)
+          {t.common.noteOptional}
         </ThemedText>
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder="What was it for?"
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+          placeholder={t.common.notePlaceholder}
+          style={[styles.input, { backgroundColor: theme.backgroundElement }]}
         />
 
         <ThemedText type="small" themeColor="textSecondary">
-          Receipt (optional)
+          {t.tx.receiptOptional}
         </ThemedText>
         {receipt ? (
           <View style={styles.receiptRow}>
             <Pressable onPress={() => router.push(`/modals/receipt?uri=${encodeURIComponent(receipt)}`)}>
               <Image source={{ uri: resolveReceipt(receipt) }} style={styles.receiptThumb} contentFit="cover" />
             </Pressable>
-            <Pressable onPress={() => setReceipt(null)} hitSlop={8} style={styles.receiptRemove}>
+            <Pressable onPress={() => setReceipt(null)} hitSlop={14} style={styles.receiptRemove}>
               <MaterialCommunityIcons name="trash-can-outline" size={18} color={theme.expense} />
               <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
-                Remove
+                {t.tx.remove}
               </ThemedText>
             </Pressable>
           </View>
@@ -214,7 +222,7 @@ export default function TransactionForm() {
               style={[styles.receiptBtn, { backgroundColor: theme.backgroundElement }]}>
               <MaterialCommunityIcons name="camera-outline" size={18} color={theme.text} />
               <ThemedText type="small" style={{ fontWeight: '600' }}>
-                Take photo
+                {t.tx.takePhoto}
               </ThemedText>
             </Pressable>
             <Pressable
@@ -222,20 +230,16 @@ export default function TransactionForm() {
               style={[styles.receiptBtn, { backgroundColor: theme.backgroundElement }]}>
               <MaterialCommunityIcons name="image-outline" size={18} color={theme.text} />
               <ThemedText type="small" style={{ fontWeight: '600' }}>
-                Choose
+                {t.tx.choose}
               </ThemedText>
             </Pressable>
           </View>
         )}
-
-        <Pressable
-          onPress={save}
-          disabled={!canSave}
-          style={[styles.save, { backgroundColor: theme.accent, opacity: canSave ? 1 : 0.5 }]}>
-          <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>Save</ThemedText>
-        </Pressable>
       </ScrollView>
-    </ThemedView>
+      <Footer>
+        <Button label={t.common.save} disabled={!canSave} onPress={save} />
+      </Footer>
+    </FormScreen>
   )
 }
 
@@ -243,7 +247,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.three, gap: Spacing.two, paddingBottom: Spacing.six },
   segment: { flexDirection: 'row', borderRadius: Spacing.three, padding: Spacing.half, marginBottom: Spacing.two },
-  segItem: { flex: 1, paddingVertical: Spacing.two, borderRadius: Spacing.two, alignItems: 'center' },
+  segItem: { flex: 1, minHeight: 48, justifyContent: 'center', borderRadius: 14, alignItems: 'center' },
   amount: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
@@ -253,8 +257,7 @@ const styles = StyleSheet.create({
   },
   input: { borderRadius: Spacing.three, padding: Spacing.three, fontSize: 16, marginBottom: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginBottom: Spacing.two },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: Spacing.four },
-  save: { marginTop: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
+  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: Spacing.three, borderRadius: Spacing.four },
   empty: { textAlign: 'center', paddingVertical: Spacing.four },
   receiptRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.two },
   receiptBtn: {

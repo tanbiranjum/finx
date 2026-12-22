@@ -4,10 +4,15 @@
 
 import { FlexWidget, IconWidget, TextWidget } from 'react-native-android-widget'
 
-import { formatMoney } from '@/lib/format'
+import { Colors } from '@/constants/theme'
+import { strings } from '@/i18n'
+import { formatMoney, hiddenMoney } from '@/lib/format'
+import type { Preferences } from '@/lib/preferences'
 
-// MaterialCommunityIcons glyphs (bundled via the widget plugin's `fonts`).
+// Font files bundled through the widget plugin's `fonts` in app.json.
 const ICON_FONT = 'MaterialCommunityIcons'
+const TEXT_FONT = 'HindSiliguri-Medium'
+const BOLD_FONT = 'HindSiliguri-Bold'
 const ARROW_IN = String.fromCodePoint(0xf0042) // arrow-bottom-left
 const ARROW_OUT = String.fromCodePoint(0xf005c) // arrow-top-right
 
@@ -15,16 +20,13 @@ export type BalanceWidgetData = {
   total: number
   income: number
   spend: number
-  currency: string
+  prefs: Preferences
 }
 
-const FOREST = '#163300'
-const LIME = '#9FE870'
-const WHITE = '#FFFFFF'
-const ICON_BG = 'rgba(159, 232, 112, 0.18)'
+type Palette = { background: `#${string}`; hero: `#${string}`; heroText: `#${string}`; heroAccent: `#${string}` }
 
 /** A circular badge with a MaterialCommunityIcons arrow, mirroring the app card. */
-function StatIcon({ icon }: { icon: string }) {
+function StatIcon({ icon, colors }: { icon: string; colors: Palette }) {
   'use no memo'
   return (
     <FlexWidget
@@ -32,31 +34,39 @@ function StatIcon({ icon }: { icon: string }) {
         height: 34,
         width: 34,
         borderRadius: 17,
-        backgroundColor: ICON_BG,
+        backgroundColor: colors.background,
         justifyContent: 'center',
         alignItems: 'center',
       }}>
-      <IconWidget icon={icon} font={ICON_FONT} size={18} style={{ color: WHITE }} />
+      <IconWidget icon={icon} font={ICON_FONT} size={18} style={{ color: colors.heroText }} />
     </FlexWidget>
   )
 }
 
-function Stat({ icon, label, value }: { icon: string; label: string; value: string }) {
+function Stat({ icon, label, value, colors }: { icon: string; label: string; value: string; colors: Palette }) {
   'use no memo'
   return (
     <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-      <StatIcon icon={icon} />
-      <FlexWidget style={{ flexDirection: 'column', marginLeft: 8 }}>
-        <TextWidget text={label} style={{ fontSize: 11, color: LIME }} />
-        <TextWidget text={value} style={{ fontSize: 14, fontWeight: '600', color: WHITE }} />
+      <StatIcon icon={icon} colors={colors} />
+      <FlexWidget style={{ flexDirection: 'column', marginLeft: 8, flex: 1 }}>
+        <TextWidget text={label} style={{ fontSize: 12, fontFamily: TEXT_FONT, color: colors.heroAccent }} />
+        <TextWidget
+          text={value}
+          maxLines={1}
+          style={{ fontSize: 14, fontFamily: BOLD_FONT, fontWeight: '700', color: colors.heroText }}
+        />
       </FlexWidget>
     </FlexWidget>
   )
 }
 
 /** Home-screen widget mirroring the dashboard's "Total balance" card. */
-export function BalanceWidget({ total, income, spend, currency }: BalanceWidgetData) {
+function BalanceWidget({ total, income, spend, prefs, mode }: BalanceWidgetData & { mode: 'light' | 'dark' }) {
   'use no memo'
+  const colors: Palette = Colors[prefs.look][mode]
+  const t = strings(prefs.lang)
+  const money = (minor: number) =>
+    prefs.hideAmounts ? hiddenMoney(prefs.currency) : formatMoney(minor, prefs.currency, prefs.lang)
   return (
     <FlexWidget
       clickAction="OPEN_APP"
@@ -65,19 +75,30 @@ export function BalanceWidget({ total, income, spend, currency }: BalanceWidgetD
         width: 'match_parent',
         flexDirection: 'column',
         justifyContent: 'center',
-        backgroundColor: FOREST,
+        backgroundColor: colors.hero,
         borderRadius: 24,
-        padding: 20,
+        padding: 16,
       }}>
-      <TextWidget text="Total balance" style={{ fontSize: 13, color: LIME }} />
       <TextWidget
-        text={formatMoney(total, currency)}
-        style={{ fontSize: 36, fontWeight: '700', color: WHITE, marginTop: 4 }}
+        text={t.home.totalBalance}
+        style={{ fontSize: 13, fontFamily: TEXT_FONT, color: colors.heroAccent }}
       />
-      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', marginTop: 14 }}>
-        <Stat icon={ARROW_IN} label="Income" value={formatMoney(income, currency)} />
-        <Stat icon={ARROW_OUT} label="Spent" value={formatMoney(spend, currency)} />
+      <TextWidget
+        text={money(total)}
+        maxLines={1}
+        style={{ fontSize: 30, fontFamily: BOLD_FONT, fontWeight: '700', color: colors.heroText }}
+      />
+      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', marginTop: 8 }}>
+        <Stat icon={ARROW_IN} label={t.common.income} value={money(income)} colors={colors} />
+        <Stat icon={ARROW_OUT} label={t.common.spent} value={money(spend)} colors={colors} />
       </FlexWidget>
     </FlexWidget>
   )
+}
+
+/** The widget in the user's mode. On Automatic, Android gets both and picks one itself. */
+export function renderBalanceWidget(data: BalanceWidgetData) {
+  const { mode } = data.prefs
+  if (mode !== 'auto') return <BalanceWidget {...data} mode={mode} />
+  return { light: <BalanceWidget {...data} mode="light" />, dark: <BalanceWidget {...data} mode="dark" /> }
 }

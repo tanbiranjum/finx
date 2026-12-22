@@ -1,7 +1,7 @@
 import { Platform } from 'react-native'
 import { requestWidgetUpdate } from 'react-native-android-widget'
 
-import { BalanceWidget } from './balance-widget'
+import { renderBalanceWidget } from './balance-widget'
 import { getWidgetData } from './data'
 
 /** Push the latest balance to any placed widget. No-op off Android. */
@@ -10,7 +10,7 @@ export async function updateBalanceWidget(): Promise<void> {
   const data = await getWidgetData()
   await requestWidgetUpdate({
     widgetName: 'Balance',
-    renderWidget: () => <BalanceWidget {...data} />,
+    renderWidget: () => renderBalanceWidget(data),
     widgetNotFound: () => {},
   })
 }

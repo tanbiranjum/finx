@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications'
 import { Platform } from 'react-native'
 
+import { type Lang, strings } from '@/i18n'
 import { formatMoney } from './format'
 
 /** Category whose two action buttons appear on auto-imported SMS transactions. */
@@ -8,16 +9,17 @@ export const SMS_TX_CATEGORY = 'sms_tx'
 export const ACTION_UNDO = 'undo'
 export const ACTION_VIEW = 'view'
 
-let configured = false
+let configuredLang: Lang | null = null
 
 /**
- * One-time setup: show banners while foregrounded, register the Undo/View
+ * Setup: show banners while foregrounded, register the Undo/View
  * action category, and (Android) create the default channel. Safe to call
- * repeatedly — work runs once.
+ * repeatedly: work runs once per language, so the buttons follow a language change.
  */
-export async function setupNotifications(): Promise<void> {
-  if (configured) return
-  configured = true
+export async function setupNotifications(lang: Lang): Promise<void> {
+  if (configuredLang === lang) return
+  configuredLang = lang
+  const t = strings(lang).notifications
 
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -30,7 +32,7 @@ export async function setupNotifications(): Promise<void> {
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'Transactions',
+      name: t.channel,
       importance: Notifications.AndroidImportance.DEFAULT,
     })
   }
@@ -38,8 +40,8 @@ export async function setupNotifications(): Promise<void> {
   await Notifications.setNotificationCategoryAsync(SMS_TX_CATEGORY, [
     // View opens the app to the transaction; Undo deletes without leaving the
     // notification shade (only runs while JS is alive — a killed app opens first).
-    { identifier: ACTION_VIEW, buttonTitle: 'View', options: { opensAppToForeground: true } },
-    { identifier: ACTION_UNDO, buttonTitle: 'Undo', options: { opensAppToForeground: false, isDestructive: true } },
+    { identifier: ACTION_VIEW, buttonTitle: t.view, options: { opensAppToForeground: true } },
+    { identifier: ACTION_UNDO, buttonTitle: t.undo, options: { opensAppToForeground: false, isDestructive: true } },
   ])
 }
 
@@ -58,11 +60,13 @@ export async function notifyTxImported(input: {
   amount: number
   walletName: string
   note?: string
-  currency?: string
+  currency: string
+  lang: Lang
 }): Promise<void> {
   const sign = input.type === 'income' ? '+' : '−'
-  const title = `${sign}${formatMoney(input.amount, input.currency)} · ${input.walletName}`
-  const body = input.note?.trim() || (input.type === 'income' ? 'Money received' : 'Payment')
+  const title = `${sign}${formatMoney(input.amount, input.currency, input.lang)} · ${input.walletName}`
+  const t = strings(input.lang).notifications
+  const body = input.note?.trim() || (input.type === 'income' ? t.received : t.payment)
   await Notifications.scheduleNotificationAsync({
     content: {
       title,

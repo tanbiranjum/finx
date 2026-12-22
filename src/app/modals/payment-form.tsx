@@ -2,20 +2,27 @@ import { eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
+import { FormScreen } from '@/components/ui/form-screen'
+import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { recordPayment } from '@/db/repo'
 import { debts, wallets } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { parseMoney } from '@/lib/format'
 
 export default function PaymentForm() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
   const { debtId } = useLocalSearchParams<{ debtId: string }>()
   const id = Number(debtId)
@@ -44,50 +51,45 @@ export default function PaymentForm() {
   if (!debt) {
     return (
       <ThemedView style={styles.container}>
-        <ThemedText style={styles.empty}>Debt not found.</ThemedText>
+        <ThemedText style={styles.empty}>{t.debt.notFound}</ThemedText>
       </ThemedView>
     )
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <FormScreen>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         <View style={[styles.summary, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="small" themeColor="textSecondary">
-            {debt.type === 'lend' ? 'They owe you' : 'You owe'}
+            {debt.type === 'lend' ? t.common.owesYou : t.common.youOwe}
           </ThemedText>
           <Money value={debt.outstanding} type="subtitle" />
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
-          Payment amount
+          {t.debt.paymentAmount}
         </ThemedText>
         <View style={styles.amountRow}>
           <TextInput
             value={amount}
             onChangeText={setAmount}
-            placeholder="0.00"
-            placeholderTextColor={theme.textSecondary}
+            placeholder={f.digits('0.00')}
             keyboardType="decimal-pad"
             autoFocus
-            style={[styles.amount, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+            style={[styles.amount, { backgroundColor: theme.backgroundElement }]}
           />
           <Pressable
-            onPress={() => setAmount((debt.outstanding / 100).toFixed(2))}
+            onPress={() => setAmount(f.digits((debt.outstanding / 100).toFixed(2)))}
             style={[styles.full, { backgroundColor: theme.backgroundSelected }]}>
-            <ThemedText style={{ fontWeight: '700' }}>Full</ThemedText>
+            <ThemedText style={{ fontWeight: '700' }}>{t.debt.full}</ThemedText>
           </Pressable>
         </View>
 
         <ThemedText type="small" themeColor="textSecondary">
-          {effWallet === null
-            ? 'Cash · balance unchanged'
-            : debt.type === 'lend'
-              ? 'Receive into wallet'
-              : 'Pay from wallet'}
+          {effWallet === null ? t.debt.walletNone : debt.type === 'lend' ? t.debt.receiveInto : t.debt.payFrom}
         </ThemedText>
         <View style={styles.chips}>
           <Pressable
@@ -97,7 +99,9 @@ export default function PaymentForm() {
               { backgroundColor: theme.backgroundElement },
               effWallet === null && { backgroundColor: theme.accent },
             ]}>
-            <ThemedText style={{ color: effWallet === null ? theme.onAccent : theme.text }}>None</ThemedText>
+            <ThemedText style={{ color: effWallet === null ? theme.onAccent : theme.text }}>
+              {t.debt.noWallet}
+            </ThemedText>
           </Pressable>
           {walletList.map((w) => (
             <Pressable
@@ -112,27 +116,29 @@ export default function PaymentForm() {
             </Pressable>
           ))}
         </View>
-
-        <Pressable
-          onPress={save}
-          disabled={!canSave}
-          style={[styles.save, { backgroundColor: theme.accent, opacity: canSave ? 1 : 0.5 }]}>
-          <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>Record payment</ThemedText>
-        </Pressable>
       </ScrollView>
-    </ThemedView>
+      <Footer>
+        <Button label={t.debt.record} disabled={!canSave} onPress={save} />
+      </Footer>
+    </FormScreen>
   )
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.three, gap: Spacing.two, paddingBottom: Spacing.six },
-  summary: { borderRadius: Spacing.three, padding: Spacing.three, gap: 2, marginBottom: Spacing.two },
+  summary: { borderRadius: Spacing.four, padding: Spacing.three, gap: 2, marginBottom: Spacing.two },
   amountRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center', marginBottom: Spacing.two },
-  amount: { flex: 1, borderRadius: Spacing.three, padding: Spacing.three, fontSize: 28, fontWeight: '700' },
+  amount: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    fontSize: 28,
+    fontWeight: '700',
+  },
   full: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderRadius: Spacing.three },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginBottom: Spacing.two },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: Spacing.four },
-  save: { marginTop: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
+  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: Spacing.three, borderRadius: Spacing.four },
   empty: { textAlign: 'center', padding: Spacing.four },
 })

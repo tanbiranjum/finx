@@ -12,15 +12,20 @@ import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { TransactionRow } from '@/components/transaction-row'
 import { TransferRow } from '@/components/transfer-row'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteWallet } from '@/db/repo'
 import { transactions, transfers, wallets } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { bounds, type Gran, periodLabel } from '@/lib/date-range'
 
 export default function WalletDetail() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
   const confirm = useConfirm()
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -62,7 +67,7 @@ export default function WalletDetail() {
           note: string | null
         }
     )[] = []
-    for (const t of txns ?? []) items.push({ kind: 'tx', id: t.id, date: t.date, row: t })
+    for (const x of txns ?? []) items.push({ kind: 'tx', id: x.id, date: x.date, row: x })
     for (const x of xfers ?? []) {
       const direction = x.toWalletId === walletId ? 'in' : 'out'
       const otherId = direction === 'in' ? x.fromWalletId : x.toWalletId
@@ -71,13 +76,13 @@ export default function WalletDetail() {
         id: x.id,
         date: x.date,
         direction,
-        otherName: names.get(otherId) ?? 'Wallet',
+        otherName: names.get(otherId) ?? t.common.wallet,
         amount: x.amount,
         note: x.note,
       })
     }
     return items.sort((a, b) => b.date - a.date)
-  }, [txns, xfers, allWallets, walletId])
+  }, [txns, xfers, allWallets, walletId, t])
 
   const periodLedger = useMemo(() => {
     const { start, end } = bounds(gran, anchor)
@@ -85,7 +90,7 @@ export default function WalletDetail() {
   }, [ledger, gran, anchor])
 
   const confirmDelete = async () => {
-    if (await confirm({ title: 'Delete wallet', message: 'This also removes its transactions and transfers.' })) {
+    if (await confirm({ title: t.wallets.delete, message: t.wallets.deleteMessage })) {
       await deleteWallet(walletId)
       router.back()
     }
@@ -94,7 +99,7 @@ export default function WalletDetail() {
   if (!wallet) {
     return (
       <ThemedView style={styles.container}>
-        <ThemedText style={styles.empty}>Wallet not found.</ThemedText>
+        <ThemedText style={styles.empty}>{t.wallets.notFound}</ThemedText>
       </ThemedView>
     )
   }
@@ -105,7 +110,10 @@ export default function WalletDetail() {
         options={{
           title: wallet.name,
           headerRight: () => (
-            <Pressable onPress={() => router.push(`/modals/wallet-form?id=${walletId}`)} hitSlop={10}>
+            <Pressable
+              onPress={() => router.push(`/modals/wallet-form?id=${walletId}`)}
+              hitSlop={14}
+              accessibilityLabel={t.common.edit}>
               <MaterialCommunityIcons name="pencil" size={22} color={theme.accent} />
             </Pressable>
           ),
@@ -114,40 +122,46 @@ export default function WalletDetail() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={[styles.hero, { backgroundColor: theme.hero }]}>
           <ThemedText type="small" style={{ color: theme.heroAccent }}>
-            Balance
+            {t.common.balance}
           </ThemedText>
-          <Money value={wallet.balance} themeColor="heroText" style={styles.heroAmount} />
+          <Money
+            value={wallet.balance}
+            themeColor="heroText"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.heroAmount}
+          />
 
           <View style={styles.actions}>
             <Pressable
               onPress={() => router.push(`/modals/transfer-form?fromWalletId=${walletId}`)}
-              style={[styles.action, styles.actionAlt]}>
-              <MaterialCommunityIcons name="swap-horizontal" size={18} color={theme.heroText} />
-              <ThemedText style={{ color: theme.heroText, fontWeight: '700' }}>Transfer</ThemedText>
+              style={[styles.action, { backgroundColor: theme.background }]}>
+              <MaterialCommunityIcons name="swap-horizontal" size={18} color={theme.text} />
+              <ThemedText style={{ fontWeight: '700', flexShrink: 1 }}>{t.common.transfer}</ThemedText>
             </Pressable>
             <Pressable
               onPress={() => router.push(`/modals/recurring-form?walletId=${walletId}`)}
-              style={[styles.action, styles.actionAlt]}>
-              <MaterialCommunityIcons name="calendar-sync" size={18} color={theme.heroText} />
-              <ThemedText style={{ color: theme.heroText, fontWeight: '700' }}>Recurring</ThemedText>
+              style={[styles.action, { backgroundColor: theme.background }]}>
+              <MaterialCommunityIcons name="calendar-sync" size={18} color={theme.text} />
+              <ThemedText style={{ fontWeight: '700', flexShrink: 1 }}>{t.wallets.recurring}</ThemedText>
             </Pressable>
           </View>
         </View>
 
         <View style={styles.sectionHead}>
           <ThemedText type="subtitle" style={styles.sectionTitle}>
-            Activity
+            {t.activity.title}
           </ThemedText>
-          <Pressable onPress={() => setPickerOpen(true)} style={styles.period} hitSlop={8}>
+          <Pressable onPress={() => setPickerOpen(true)} style={styles.period} hitSlop={14}>
             <ThemedText type="default" style={{ fontWeight: '700' }}>
-              {periodLabel(gran, anchor)}
+              {periodLabel(gran, anchor, f.lang)}
             </ThemedText>
             <MaterialCommunityIcons name="menu-down" size={18} color={theme.textSecondary} />
           </Pressable>
         </View>
         {periodLedger.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-            No activity in this period.
+            {t.wallets.noActivity}
           </ThemedText>
         ) : (
           <ThemedView type="backgroundElement" style={styles.card}>
@@ -177,12 +191,19 @@ export default function WalletDetail() {
           </ThemedView>
         )}
 
-        <Pressable onPress={confirmDelete} style={styles.deleteBtn} hitSlop={8}>
+        <Pressable onPress={confirmDelete} style={styles.deleteBtn} hitSlop={14}>
           <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
-            Delete wallet
+            {t.wallets.delete}
           </ThemedText>
         </Pressable>
       </ScrollView>
+
+      <Footer>
+        <Button
+          label={t.home.addTransaction}
+          onPress={() => router.push(`/modals/transaction-form?walletId=${walletId}`)}
+        />
+      </Footer>
 
       <PeriodPicker
         visible={pickerOpen}
@@ -203,22 +224,23 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.three, gap: Spacing.three, paddingBottom: Spacing.six },
   hero: { borderRadius: Spacing.four, padding: Spacing.four, gap: Spacing.one },
-  heroAmount: { fontSize: 36, fontWeight: '700', lineHeight: 42 },
-  actions: { flexDirection: 'row', gap: Spacing.three, marginTop: Spacing.three },
+  heroAmount: { fontSize: 34, fontWeight: '700', lineHeight: 52 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.three },
   action: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.one,
-    paddingVertical: Spacing.three,
+    padding: Spacing.two,
+    minHeight: 48,
+    flexBasis: 'auto',
     borderRadius: Spacing.three,
   },
-  actionAlt: { backgroundColor: 'rgba(255,255,255,0.14)' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.two },
-  sectionTitle: { fontSize: 24, lineHeight: 30 },
+  sectionTitle: { fontSize: 22, lineHeight: 34 },
   period: { flexDirection: 'row', alignItems: 'center', gap: 1 },
-  card: { borderRadius: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
+  card: { borderRadius: Spacing.four, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
   empty: { paddingVertical: Spacing.four, textAlign: 'center' },
   deleteBtn: { alignItems: 'center', paddingVertical: Spacing.three },
 })

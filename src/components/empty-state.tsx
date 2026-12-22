@@ -1,7 +1,8 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { ThemedText } from '@/components/themed-text'
+import { Button } from '@/components/ui/button'
 import { Spacing } from '@/constants/theme'
 import { useTheme } from '@/hooks/use-theme'
 import type { WalletIconName } from '@/lib/categories'
@@ -27,11 +28,7 @@ export function EmptyState({ icon, title, message, actionLabel, onAction }: Prop
       <ThemedText type="small" themeColor="textSecondary" style={styles.message}>
         {message}
       </ThemedText>
-      {actionLabel && onAction ? (
-        <Pressable onPress={onAction} style={[styles.action, { backgroundColor: theme.accent }]}>
-          <ThemedText style={[styles.actionText, { color: theme.onAccent }]}>{actionLabel}</ThemedText>
-        </Pressable>
-      ) : null}
+      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} /> : null}
     </View>
   )
 }
@@ -44,15 +41,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   iconWrap: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 22, lineHeight: 28, textAlign: 'center' },
+  title: { fontSize: 22, lineHeight: 34, textAlign: 'center' },
   message: { textAlign: 'center', maxWidth: 280 },
-  action: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.five,
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
-  },
-  actionText: { fontSize: 16, lineHeight: 20, fontWeight: '700', textAlign: 'center' },
 })

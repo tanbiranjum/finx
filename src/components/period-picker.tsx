@@ -3,8 +3,9 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native'
 
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { GRANS, type Gran, MONTHS_FULL } from '@/lib/date-range'
+import { GRANS, type Gran } from '@/lib/date-range'
 
 type Props = {
   visible: boolean
@@ -17,6 +18,14 @@ type Props = {
 
 export function PeriodPicker({ visible, gran, anchor, now, onClose, onSelect }: Props) {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
+  const quickLabels = {
+    week: t.period.thisWeek,
+    month: t.period.thisMonth,
+    year: t.period.thisYear,
+    all: t.period.allTime,
+  }
   const [pickYear, setPickYear] = useState(anchor.getFullYear())
 
   const choose = (g: Gran, a: Date) => {
@@ -27,51 +36,57 @@ export function PeriodPicker({ visible, gran, anchor, now, onClose, onSelect }: 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[styles.sheet, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
-          onPress={() => {}}>
+        <Pressable style={[styles.sheet, { backgroundColor: theme.backgroundElement }]} onPress={() => {}}>
           <View style={styles.handle} />
 
           <View style={styles.quick}>
             {GRANS.map((g) => (
               <Pressable
-                key={g.key}
-                onPress={() => choose(g.key, new Date(now))}
+                key={g}
+                onPress={() => choose(g, new Date(now))}
                 style={[
                   styles.quickBtn,
                   { backgroundColor: theme.background },
-                  gran === g.key && { backgroundColor: theme.accent },
+                  gran === g && { backgroundColor: theme.accent },
                 ]}>
                 <ThemedText
                   type="small"
                   numberOfLines={1}
-                  style={{ color: gran === g.key ? theme.onAccent : theme.text, fontWeight: '600' }}>
-                  {g.label}
+                  style={{ color: gran === g ? theme.onAccent : theme.text, fontWeight: '600' }}>
+                  {quickLabels[g]}
                 </ThemedText>
               </Pressable>
             ))}
           </View>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.section}>
-            Pick a month
+            {t.period.pickMonth}
           </ThemedText>
 
           <View style={styles.yearRow}>
-            <Pressable onPress={() => setPickYear((v) => v - 1)} hitSlop={10} style={styles.yearArrow}>
+            <Pressable
+              onPress={() => setPickYear((v) => v - 1)}
+              hitSlop={10}
+              accessibilityLabel={t.common.previous}
+              style={styles.yearArrow}>
               <ThemedText type="subtitle">‹</ThemedText>
             </Pressable>
-            <Pressable onPress={() => choose('year', new Date(pickYear, 0, 1))}>
+            <Pressable onPress={() => choose('year', new Date(pickYear, 0, 1))} hitSlop={14}>
               <ThemedText type="default" style={{ fontWeight: '700' }}>
-                {pickYear}
+                {f.digits(pickYear)}
               </ThemedText>
             </Pressable>
-            <Pressable onPress={() => setPickYear((v) => v + 1)} hitSlop={10} style={styles.yearArrow}>
+            <Pressable
+              onPress={() => setPickYear((v) => v + 1)}
+              hitSlop={10}
+              accessibilityLabel={t.common.next}
+              style={styles.yearArrow}>
               <ThemedText type="subtitle">›</ThemedText>
             </Pressable>
           </View>
 
           <View style={styles.grid}>
-            {MONTHS_FULL.map((mLabel, idx) => {
+            {t.monthsShort.map((mLabel, idx) => {
               const active = gran === 'month' && anchor.getFullYear() === pickYear && anchor.getMonth() === idx
               return (
                 <Pressable
@@ -100,7 +115,6 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: Spacing.four,
     borderTopRightRadius: Spacing.four,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.four,
     paddingBottom: Spacing.six,
     gap: Spacing.three,
@@ -114,7 +128,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.one,
   },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  quickBtn: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: Spacing.four },
+  quickBtn: { paddingHorizontal: Spacing.three, minHeight: 48, justifyContent: 'center', borderRadius: Spacing.four },
   section: { marginTop: Spacing.one },
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.four },
   yearArrow: { paddingHorizontal: Spacing.two },

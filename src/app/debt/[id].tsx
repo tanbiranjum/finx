@@ -8,15 +8,19 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { Money } from '@/components/money'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { deleteDebt, deletePayment } from '@/db/repo'
 import { debtPayments, debts, persons, wallets } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { formatDate } from '@/lib/format'
 
 export default function DebtDetail() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
   const confirm = useConfirm()
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -33,13 +37,13 @@ export default function DebtDetail() {
   const debt = debtRows?.[0]
   const person = personRows?.find((p) => p.id === debt?.personId)
   const walletName = (wid: number | null) =>
-    wid == null ? 'No wallet' : (walletRows?.find((w) => w.id === wid)?.name ?? 'Wallet')
+    wid == null ? t.debt.noWallet : (walletRows?.find((w) => w.id === wid)?.name ?? t.common.wallet)
 
   const confirmDeletePayment = async (paymentId: number) => {
     if (
       await confirm({
-        title: 'Delete repayment',
-        message: 'Outstanding will be restored and the wallet move reversed.',
+        title: t.debt.deletePayment,
+        message: t.debt.deletePaymentMessage,
       })
     ) {
       deletePayment(paymentId)
@@ -49,8 +53,8 @@ export default function DebtDetail() {
   const confirmDelete = async () => {
     if (
       await confirm({
-        title: 'Delete debt',
-        message: 'Removes this debt and its payment records. Wallet balances are not reversed.',
+        title: t.debt.delete,
+        message: t.debt.deleteMessage,
       })
     ) {
       await deleteDebt(debtId)
@@ -61,7 +65,7 @@ export default function DebtDetail() {
   if (!debt) {
     return (
       <ThemedView style={styles.container}>
-        <ThemedText style={styles.empty}>Debt not found.</ThemedText>
+        <ThemedText style={styles.empty}>{t.debt.notFound}</ThemedText>
       </ThemedView>
     )
   }
@@ -72,7 +76,7 @@ export default function DebtDetail() {
 
   return (
     <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: isLend ? 'Lent' : 'Borrowed' }} />
+      <Stack.Screen options={{ title: isLend ? t.debt.lent : t.debt.borrowed }} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={[styles.hero, { backgroundColor: theme.hero }]}>
           {person ? (
@@ -83,27 +87,34 @@ export default function DebtDetail() {
                   {person.name}
                 </ThemedText>
                 <ThemedText type="small" style={{ color: theme.heroAccent }}>
-                  {isLend ? 'You lent' : 'You borrowed'} · {debt.status === 'settled' ? 'Settled' : 'Open'}
+                  {isLend ? t.debt.youLent : t.debt.youBorrowed} ·{' '}
+                  {debt.status === 'settled' ? t.common.settled : t.common.open}
                 </ThemedText>
               </View>
             </View>
           ) : null}
 
           <ThemedText type="small" style={{ color: theme.heroAccent }}>
-            Outstanding
+            {t.debt.outstanding}
           </ThemedText>
-          <Money value={debt.outstanding} themeColor="heroText" style={styles.heroAmount} />
+          <Money
+            value={debt.outstanding}
+            themeColor="heroText"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.heroAmount}
+          />
 
           <View style={styles.heroSplit}>
             <View style={styles.heroCol}>
               <ThemedText type="small" style={{ color: theme.heroAccent }}>
-                Principal
+                {t.debt.principal}
               </ThemedText>
               <Money value={debt.principal} style={{ color: theme.heroText }} type="smallBold" />
             </View>
             <View style={styles.heroCol}>
               <ThemedText type="small" style={{ color: theme.heroAccent }}>
-                Repaid
+                {t.debt.repaid}
               </ThemedText>
               <Money value={paid} style={{ color: theme.heroText }} type="smallBold" />
             </View>
@@ -111,34 +122,17 @@ export default function DebtDetail() {
         </View>
 
         <ThemedView type="backgroundElement" style={styles.metaCard}>
-          <Row label="Date" value={formatDate(debt.date)} />
-          <Row label="Wallet" value={walletName(debt.walletId)} />
-          {debt.note ? <Row label="Note" value={debt.note} /> : null}
+          <Row label={t.common.date} value={f.date(debt.date)} />
+          <Row label={t.common.wallet} value={walletName(debt.walletId)} />
+          {debt.note ? <Row label={t.common.note} value={debt.note} /> : null}
         </ThemedView>
 
-        {debt.status === 'open' ? (
-          <View style={styles.actions}>
-            <Pressable
-              onPress={() => router.push(`/modals/payment-form?debtId=${debtId}`)}
-              style={[styles.action, { backgroundColor: theme.accent }]}>
-              <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>Record payment</ThemedText>
-            </Pressable>
-            <Pressable onPress={confirmDelete} style={[styles.action, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText style={{ color: theme.expense, fontWeight: '700' }}>Delete</ThemedText>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable onPress={confirmDelete} style={[styles.action, { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText style={{ color: theme.expense, fontWeight: '700' }}>Delete</ThemedText>
-          </Pressable>
-        )}
-
         <ThemedText type="subtitle" style={styles.sectionTitle}>
-          Payments
+          {t.debt.payments}
         </ThemedText>
         {payments.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-            No repayments yet.
+            {t.debt.noPayments}
           </ThemedText>
         ) : (
           <>
@@ -146,7 +140,7 @@ export default function DebtDetail() {
               {payments.map((p) => (
                 <Pressable key={p.id} onLongPress={() => confirmDeletePayment(p.id)} style={styles.payRow}>
                   <View style={styles.flex}>
-                    <ThemedText type="default">{formatDate(p.date)}</ThemedText>
+                    <ThemedText type="default">{f.date(p.date)}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
                       {walletName(p.walletId)}
                     </ThemedText>
@@ -156,11 +150,22 @@ export default function DebtDetail() {
               ))}
             </ThemedView>
             <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-              Long-press a repayment to delete.
+              {t.debt.paymentHint}
             </ThemedText>
           </>
         )}
+
+        <Pressable onPress={confirmDelete} style={styles.deleteBtn}>
+          <ThemedText type="small" style={{ color: theme.expense, fontWeight: '600' }}>
+            {t.debt.delete}
+          </ThemedText>
+        </Pressable>
       </ScrollView>
+      {debt.status === 'open' ? (
+        <Footer>
+          <Button label={t.debt.record} onPress={() => router.push(`/modals/payment-form?debtId=${debtId}`)} />
+        </Footer>
+      ) : null}
     </ThemedView>
   )
 }
@@ -171,7 +176,9 @@ function Row({ label, value }: { label: string; value: string }) {
       <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>
-      <ThemedText type="small">{value}</ThemedText>
+      <ThemedText type="small" style={styles.metaValue}>
+        {value}
+      </ThemedText>
     </View>
   )
 }
@@ -182,15 +189,15 @@ const styles = StyleSheet.create({
   hero: { borderRadius: Spacing.four, padding: Spacing.four, gap: Spacing.one },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.two },
   flex: { flex: 1, gap: 2 },
-  heroAmount: { fontSize: 36, fontWeight: '700', lineHeight: 42 },
+  heroAmount: { fontSize: 34, fontWeight: '700', lineHeight: 52 },
   heroSplit: { flexDirection: 'row', gap: Spacing.four, marginTop: Spacing.two },
   heroCol: { gap: 2 },
-  metaCard: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
+  metaCard: { borderRadius: Spacing.four, padding: Spacing.three, gap: Spacing.two },
+  metaValue: { flexShrink: 1, textAlign: 'right' },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.three },
-  actions: { flexDirection: 'row', gap: Spacing.three },
-  action: { flex: 1, paddingVertical: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
-  sectionTitle: { fontSize: 24, lineHeight: 30, marginTop: Spacing.two },
-  card: { borderRadius: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
+  deleteBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  sectionTitle: { fontSize: 22, lineHeight: 34, marginTop: Spacing.two },
+  card: { borderRadius: Spacing.four, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
   payRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
   empty: { paddingVertical: Spacing.four, textAlign: 'center' },
   hint: { textAlign: 'center' },

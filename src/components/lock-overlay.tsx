@@ -5,10 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuth } from '@/auth/auth-context'
 import { PinPad } from '@/components/pin-pad'
 import { ThemedText } from '@/components/themed-text'
-import { Brand, Spacing } from '@/constants/theme'
+import { Spacing } from '@/constants/theme'
+import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 
 function SetupFlow() {
+  const t = useT()
   const { setupPin } = useAuth()
   const [first, setFirst] = useState<string | null>(null)
 
@@ -27,14 +29,15 @@ function SetupFlow() {
   return (
     <PinPad
       key={first === null ? 'enter' : 'confirm'}
-      title={first === null ? 'Create a PIN' : 'Confirm your PIN'}
-      subtitle={first === null ? 'Choose a 4-digit PIN to secure FinX' : 'Re-enter the same PIN to confirm'}
+      title={first === null ? t.pin.create : t.pin.confirm}
+      subtitle={first === null ? t.pin.createHint : t.pin.confirmHint}
       onComplete={handle}
     />
   )
 }
 
 function LockFlow() {
+  const t = useT()
   const { unlockWithPin, unlockWithBiometric, authenticateBiometric, resetPin, biometricEnabled, biometricAvailable } =
     useAuth()
   const [mode, setMode] = useState<'unlock' | 'reset'>('unlock')
@@ -73,8 +76,8 @@ function LockFlow() {
     return (
       <PinPad
         key={resetFirst === null ? 'r-enter' : 'r-confirm'}
-        title={resetFirst === null ? 'Set a new PIN' : 'Confirm new PIN'}
-        subtitle={resetFirst === null ? 'Your data is safe' : 'Re-enter to confirm'}
+        title={resetFirst === null ? t.pin.new : t.pin.confirm}
+        subtitle={resetFirst === null ? t.pin.resetHint : t.pin.confirmHint}
         onComplete={handleReset}
       />
     )
@@ -82,14 +85,14 @@ function LockFlow() {
 
   return (
     <PinPad
-      title="Enter PIN"
-      subtitle="Unlock FinX"
+      title={t.pin.enter}
+      subtitle={t.pin.enterHint}
       onComplete={handleUnlock}
       footer={
         biometricAvailable ? (
           <Pressable onPress={handleForgot} hitSlop={12}>
             <ThemedText type="link" themeColor="accent">
-              Forgot PIN?
+              {t.pin.forgot}
             </ThemedText>
           </Pressable>
         ) : null
@@ -112,7 +115,7 @@ export function LockOverlay() {
     <View style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: theme.background }]}>
       <SafeAreaView style={styles.safe}>
         {status === 'loading' ? (
-          <ActivityIndicator color={Brand.emerald} />
+          <ActivityIndicator color={theme.accent} />
         ) : status === 'needsSetup' ? (
           <SetupFlow />
         ) : (

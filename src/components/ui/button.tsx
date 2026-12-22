@@ -38,8 +38,8 @@ export function Button({
 
   const palette: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
     primary: { bg: theme.accent, fg: theme.onAccent, border: 'transparent' },
-    success: { bg: theme.positive, fg: '#fff', border: 'transparent' },
-    danger: { bg: theme.negative, fg: '#fff', border: 'transparent' },
+    success: { bg: theme.positive, fg: theme.onAccent, border: 'transparent' },
+    danger: { bg: theme.negative, fg: theme.onAccent, border: 'transparent' },
     outline: { bg: 'transparent', fg: theme.text, border: theme.border },
     ghost: { bg: 'transparent', fg: theme.accent, border: 'transparent' },
   }
@@ -50,6 +50,7 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.base,
         size === 'sm' ? styles.sm : styles.md,
@@ -68,7 +69,7 @@ export function Button({
         <>
           {leftIcon}
           {children ?? (
-            <ThemedText type="default" style={{ color: c.fg, fontWeight: '700' }}>
+            <ThemedText type="default" style={{ color: c.fg, fontWeight: '700', textAlign: 'center' }}>
               {label}
             </ThemedText>
           )}
@@ -87,6 +88,6 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
   },
   md: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.four },
-  sm: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
+  sm: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, minHeight: 48 },
   fill: { flex: 1 },
 })

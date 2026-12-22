@@ -2,26 +2,33 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
+import { FormScreen } from '@/components/ui/form-screen'
 import { Select } from '@/components/ui/select'
+import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { createTransfer } from '@/db/repo'
 import { wallets } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import type { WalletIconName } from '@/lib/categories'
 import { parseMoney } from '@/lib/format'
 
 export default function TransferForm() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
   const confirm = useConfirm()
   const params = useLocalSearchParams<{ fromWalletId?: string }>()
-  const { data: walletRows } = useLiveQuery(db.select().from(wallets))
+  const { data: walletRows, updatedAt } = useLiveQuery(db.select().from(wallets))
   const list = walletRows ?? []
 
   const [fromId, setFromId] = useState<number | null>(params.fromWalletId ? Number(params.fromWalletId) : null)
@@ -41,24 +48,27 @@ export default function TransferForm() {
     try {
       await createTransfer({ fromWalletId: from, toWalletId: toId, amount: minor, note: note.trim() || undefined })
       router.back()
-    } catch (e) {
+    } catch {
       setSaving(false)
       await confirm({
-        title: 'Transfer failed',
-        message: e instanceof Error ? e.message : 'Could not transfer.',
-        confirmLabel: 'OK',
+        title: t.transfer.failed,
+        message: t.transfer.failedMessage,
+        confirmLabel: t.common.ok,
         destructive: false,
       })
     }
   }
+
+  if (!updatedAt) return <ThemedView style={styles.container} />
 
   if (list.length < 2) {
     return (
       <ThemedView style={styles.container}>
         <View style={styles.content}>
           <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-            You need at least two wallets to transfer between them.
+            {t.transfer.needTwo}
           </ThemedText>
+          <Button label={t.wallets.add} onPress={() => router.replace('/modals/wallet-form')} />
         </View>
       </ThemedView>
     )
@@ -67,29 +77,30 @@ export default function TransferForm() {
   const options = list.map((w) => ({ key: String(w.id), label: w.name, icon: w.icon as WalletIconName }))
 
   return (
-    <ThemedView style={styles.container}>
+    <FormScreen>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         <ThemedText type="small" themeColor="textSecondary">
-          Amount
+          {t.common.amount}
         </ThemedText>
         <TextInput
           value={amount}
           onChangeText={setAmount}
-          placeholder="0.00"
-          placeholderTextColor={theme.textSecondary}
+          placeholder={f.digits('0.00')}
           keyboardType="decimal-pad"
           autoFocus
-          style={[styles.amount, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+          style={[styles.amount, { backgroundColor: theme.backgroundElement }]}
         />
 
         <View style={[styles.separator, { backgroundColor: theme.border }]} />
 
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.transfer.from}
+        </ThemedText>
         <Select
-          title="From wallet"
-          placeholder="From wallet"
+          title={t.transfer.from}
           options={options}
           value={from !== null ? String(from) : ''}
           onChange={(k) => setFromId(Number(k))}
@@ -99,38 +110,35 @@ export default function TransferForm() {
           <MaterialCommunityIcons name="arrow-down" size={22} color={theme.textSecondary} />
         </View>
 
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.transfer.to}
+        </ThemedText>
         <Select
-          title="To wallet"
-          placeholder="To wallet"
+          title={t.transfer.to}
           options={options}
           value={toId !== null ? String(toId) : ''}
           onChange={(k) => setToId(Number(k))}
         />
         {sameWallet ? (
           <ThemedText type="small" style={{ color: theme.expense }}>
-            From and To can’t be the same wallet.
+            {t.transfer.same}
           </ThemedText>
         ) : null}
 
         <ThemedText type="small" themeColor="textSecondary">
-          Note (optional)
+          {t.common.noteOptional}
         </ThemedText>
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder="What's it for?"
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+          placeholder={t.common.notePlaceholder}
+          style={[styles.input, { backgroundColor: theme.backgroundElement }]}
         />
-
-        <Pressable
-          onPress={save}
-          disabled={!canSave}
-          style={[styles.save, { backgroundColor: theme.accent, opacity: canSave ? 1 : 0.5 }]}>
-          <ThemedText style={{ color: theme.onAccent, fontWeight: '700' }}>Transfer</ThemedText>
-        </Pressable>
       </ScrollView>
-    </ThemedView>
+      <Footer>
+        <Button label={t.common.transfer} disabled={!canSave} onPress={save} />
+      </Footer>
+    </FormScreen>
   )
 }
 
@@ -147,6 +155,5 @@ const styles = StyleSheet.create({
   input: { borderRadius: Spacing.three, padding: Spacing.three, fontSize: 16, marginBottom: Spacing.two },
   separator: { height: StyleSheet.hairlineWidth, marginVertical: Spacing.two },
   arrowRow: { alignItems: 'center', paddingVertical: Spacing.one },
-  save: { marginTop: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
   empty: { textAlign: 'center', paddingVertical: Spacing.four },
 })

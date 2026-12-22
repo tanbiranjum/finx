@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import type { WalletIconName } from '@/lib/categories'
 
@@ -19,8 +20,9 @@ type Props = {
 }
 
 /** A tappable field that opens a bottom-sheet list — good for long option sets. */
-export function Select({ options, value, onChange, placeholder = 'Select', title }: Props) {
+export function Select({ options, value, onChange, placeholder, title }: Props) {
   const theme = useTheme()
+  const t = useT()
   const [open, setOpen] = useState(false)
   const selected = options.find((o) => o.key === value)
 
@@ -30,7 +32,7 @@ export function Select({ options, value, onChange, placeholder = 'Select', title
         <View style={styles.fieldLeft}>
           {selected?.icon ? <MaterialCommunityIcons name={selected.icon} size={20} color={theme.text} /> : null}
           <ThemedText style={{ color: selected ? theme.text : theme.textSecondary }}>
-            {selected?.label ?? placeholder}
+            {selected?.label ?? placeholder ?? t.common.select}
           </ThemedText>
         </View>
         <MaterialCommunityIcons name="chevron-down" size={22} color={theme.textSecondary} />
@@ -38,9 +40,7 @@ export function Select({ options, value, onChange, placeholder = 'Select', title
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable
-            style={[styles.sheet, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
-            onPress={() => {}}>
+          <Pressable style={[styles.sheet, { backgroundColor: theme.backgroundElement }]} onPress={() => {}}>
             <View style={styles.handle} />
             {title ? (
               <ThemedText type="subtitle" style={styles.title}>
@@ -92,14 +92,13 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: Spacing.four,
     borderTopRightRadius: Spacing.four,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.four,
     paddingBottom: Spacing.six,
     gap: Spacing.two,
     maxHeight: '70%',
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#8884' },
-  title: { fontSize: 22, lineHeight: 28, marginBottom: Spacing.one },
+  title: { fontSize: 22, lineHeight: 34, marginBottom: Spacing.one },
   list: { flexGrow: 0 },
   row: {
     flexDirection: 'row',

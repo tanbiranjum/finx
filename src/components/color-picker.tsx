@@ -117,7 +117,7 @@ export function ColorPicker({ value, onChange }: Props) {
 const styles = StyleSheet.create({
   container: { gap: Spacing.three },
   preview: { height: 56, borderRadius: Spacing.three },
-  track: { height: 32, borderRadius: 16, overflow: 'hidden', justifyContent: 'center' },
+  track: { height: 48, borderRadius: 24, overflow: 'hidden', justifyContent: 'center' },
   strips: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
   strip: { flex: 1 },
   thumb: {

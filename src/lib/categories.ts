@@ -1,47 +1,55 @@
 import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import type { ComponentProps } from 'react'
 
+import { type Lang, strings } from '@/i18n'
+
 export type WalletIconName = ComponentProps<typeof MaterialCommunityIcons>['name']
 
-export type Category = { key: string; label: string; icon: WalletIconName }
+export type Category = { key: string; icon: WalletIconName }
 
 export const EXPENSE_CATEGORIES: Category[] = [
-  { key: 'food', label: 'Food', icon: 'silverware-fork-knife' },
-  { key: 'groceries', label: 'Groceries', icon: 'cart' },
-  { key: 'transport', label: 'Transport', icon: 'car' },
-  { key: 'gas', label: 'Gas', icon: 'gas-station' },
-  { key: 'shopping', label: 'Shopping', icon: 'shopping' },
-  { key: 'clothing', label: 'Clothing', icon: 'tshirt-crew' },
-  { key: 'bills', label: 'Bills', icon: 'file-document' },
-  { key: 'rent', label: 'Rent', icon: 'home-city' },
-  { key: 'utilities', label: 'Utilities', icon: 'flash' },
-  { key: 'phone', label: 'Phone / Internet', icon: 'cellphone' },
-  { key: 'subscriptions', label: 'Subscriptions', icon: 'autorenew' },
-  { key: 'health', label: 'Health', icon: 'heart-pulse' },
-  { key: 'education', label: 'Education', icon: 'school' },
-  { key: 'travel', label: 'Travel', icon: 'airplane' },
-  { key: 'fun', label: 'Fun', icon: 'gamepad-variant' },
-  { key: 'family', label: 'Family', icon: 'account-group' },
-  { key: 'other', label: 'Other', icon: 'dots-horizontal-circle' },
+  { key: 'food', icon: 'silverware-fork-knife' },
+  { key: 'groceries', icon: 'cart' },
+  { key: 'transport', icon: 'car' },
+  { key: 'gas', icon: 'gas-station' },
+  { key: 'shopping', icon: 'shopping' },
+  { key: 'clothing', icon: 'tshirt-crew' },
+  { key: 'bills', icon: 'file-document' },
+  { key: 'rent', icon: 'home-city' },
+  { key: 'utilities', icon: 'flash' },
+  { key: 'phone', icon: 'cellphone' },
+  { key: 'subscriptions', icon: 'autorenew' },
+  { key: 'health', icon: 'heart-pulse' },
+  { key: 'education', icon: 'school' },
+  { key: 'travel', icon: 'airplane' },
+  { key: 'fun', icon: 'gamepad-variant' },
+  { key: 'family', icon: 'account-group' },
+  { key: 'other', icon: 'dots-horizontal-circle' },
 ]
 
 export const INCOME_CATEGORIES: Category[] = [
-  { key: 'salary', label: 'Salary', icon: 'cash' },
-  { key: 'business', label: 'Business', icon: 'briefcase' },
-  { key: 'freelance', label: 'Freelance', icon: 'laptop' },
-  { key: 'bonus', label: 'Bonus', icon: 'cash-plus' },
-  { key: 'investment', label: 'Investment', icon: 'chart-line' },
-  { key: 'interest', label: 'Interest', icon: 'bank' },
-  { key: 'rental', label: 'Rental', icon: 'home-city' },
-  { key: 'refund', label: 'Refund', icon: 'cash-refund' },
-  { key: 'gift', label: 'Gift', icon: 'gift' },
-  { key: 'pension', label: 'Pension', icon: 'account-cash' },
-  { key: 'other', label: 'Other', icon: 'dots-horizontal-circle' },
+  { key: 'salary', icon: 'cash' },
+  { key: 'business', icon: 'briefcase' },
+  { key: 'freelance', icon: 'laptop' },
+  { key: 'bonus', icon: 'cash-plus' },
+  { key: 'investment', icon: 'chart-line' },
+  { key: 'interest', icon: 'bank' },
+  { key: 'rental', icon: 'home-city' },
+  { key: 'refund', icon: 'cash-refund' },
+  { key: 'gift', icon: 'gift' },
+  { key: 'pension', icon: 'account-cash' },
+  { key: 'other', icon: 'dots-horizontal-circle' },
 ]
 
-export function categoryLabel(key: string): string {
-  const all = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES]
-  return all.find((c) => c.key === key)?.label ?? key
+/** Category name in the given language. Unknown keys (from an old backup) show as they are. */
+export function categoryLabel(key: string, lang: Lang): string {
+  const names: Record<string, string> = strings(lang).categories
+  return names[key] ?? key
+}
+
+/** Categories as options for `Select`. */
+export function categoryOptions(list: Category[], lang: Lang) {
+  return list.map((c) => ({ ...c, label: categoryLabel(c.key, lang) }))
 }
 
 export const WALLET_COLORS = [

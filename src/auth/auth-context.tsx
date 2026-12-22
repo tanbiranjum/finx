@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useR
 import { AppState, type AppStateStatus } from 'react-native'
 
 import { clearPin, hasPin, isBiometricEnabled, setBiometricEnabled, setPin, verifyPin } from '@/auth/secure'
+import { useT } from '@/hooks/use-preferences'
 
 type Status = 'loading' | 'needsSetup' | 'locked' | 'unlocked'
 
@@ -27,6 +28,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const t = useT()
   const [status, setStatus] = useState<Status>('loading')
   const [pinSet, setPinSetState] = useState(false)
   const [biometricEnabled, setBiometricState] = useState(false)
@@ -107,12 +109,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const authenticateBiometric = useCallback(async () => {
     const result = await LocalAuthentication.authenticateAsync({
-      promptMessage: 'Unlock FinX',
-      cancelLabel: 'Use PIN',
+      promptMessage: t.pin.unlockPrompt,
+      cancelLabel: t.pin.usePin,
       disableDeviceFallback: true,
     })
     return result.success
-  }, [])
+  }, [t])
 
   const unlockWithBiometric = useCallback(async () => {
     const ok = await authenticateBiometric()
@@ -120,16 +122,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return ok
   }, [authenticateBiometric])
 
-  const enableBiometric = useCallback(async (enabled: boolean) => {
-    if (enabled) {
-      const ok = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Confirm biometric for FinX',
-      })
-      if (!ok.success) return
-    }
-    await setBiometricEnabled(enabled)
-    setBiometricState(enabled)
-  }, [])
+  const enableBiometric = useCallback(
+    async (enabled: boolean) => {
+      if (enabled) {
+        const ok = await LocalAuthentication.authenticateAsync({
+          promptMessage: t.pin.confirmBiometric,
+          cancelLabel: t.common.cancel,
+        })
+        if (!ok.success) return
+      }
+      await setBiometricEnabled(enabled)
+      setBiometricState(enabled)
+    },
+    [t],
+  )
 
   const resetPin = useCallback(async (pin: string) => {
     await setPin(pin)

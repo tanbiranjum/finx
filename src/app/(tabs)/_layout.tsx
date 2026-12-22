@@ -1,15 +1,22 @@
 import { Tabs } from 'expo-router'
 
+import { useReducedMotion } from 'react-native-reanimated'
+
 import { TabBar } from '@/components/tab-bar'
+import { useT } from '@/hooks/use-preferences'
 
 export default function TabsLayout() {
+  const t = useT()
+  const reduceMotion = useReducedMotion()
   return (
-    <Tabs screenOptions={{ headerShown: false, animation: 'shift' }} tabBar={(props) => <TabBar {...props} />}>
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
-      <Tabs.Screen name="wallets" options={{ title: 'Wallets' }} />
-      <Tabs.Screen name="people" options={{ title: 'People' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+    <Tabs
+      screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'shift' }}
+      tabBar={(props) => <TabBar {...props} />}>
+      <Tabs.Screen name="index" options={{ title: t.tabs.home }} />
+      <Tabs.Screen name="activity" options={{ title: t.tabs.activity }} />
+      <Tabs.Screen name="wallets" options={{ title: t.tabs.wallets }} />
+      <Tabs.Screen name="people" options={{ title: t.tabs.people }} />
+      <Tabs.Screen name="settings" options={{ title: t.tabs.settings }} />
     </Tabs>
   )
 }

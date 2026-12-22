@@ -5,6 +5,7 @@ import { addTransaction, findWalletBySmsSender, getSetting } from '@/db/repo'
 import { transactions } from '@/db/schema'
 import { bankForSender } from '@/lib/banks'
 import { notifyTxImported, setupNotifications } from '@/lib/notifications'
+import { loadPreferences } from '@/lib/preferences'
 
 /** Settings key for the "auto-import bank SMS" toggle. */
 export const SMS_IMPORT_KEY = 'sms_import'
@@ -46,8 +47,8 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
     smsBody: body,
   })
 
-  await setupNotifications()
-  const currency = (await getSetting('currency')) ?? undefined
+  const { lang, currency } = loadPreferences()
+  await setupNotifications(lang)
   await notifyTxImported({
     txId,
     type: parsed.type,
@@ -55,6 +56,7 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
     walletName: wallet.name,
     note: parsed.note,
     currency,
+    lang,
   })
 }
 

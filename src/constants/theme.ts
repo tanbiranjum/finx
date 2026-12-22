@@ -1,64 +1,99 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
 import '@/global.css'
 
 import { Platform } from 'react-native'
 
-/**
- * Wise-inspired palette: bright lime-green primary, deep forest-green surfaces,
- * emerald mid-tone for buttons/active states.
- */
-export const Brand = {
-  lime: '#9FE870',
-  forest: '#163300',
-  emerald: '#10B981',
-} as const
-
+/** Two looks, each in light and dark. Text pairs are at least 4.5:1 (see theme.test.js). */
 export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    accent: Brand.emerald,
-    accentSoft: 'rgba(16,185,129,0.14)',
-    accentText: Brand.forest,
-    onAccent: '#ffffff',
-    hero: Brand.forest,
-    heroText: '#ffffff',
-    heroAccent: Brand.lime,
-    income: '#0E9F6E',
-    expense: '#E5484D',
-    positive: '#0E9F6E',
-    negative: '#E5484D',
-    border: '#E4E4E7',
+  // Morning dew
+  dew: {
+    light: {
+      text: '#073B30',
+      background: '#FFFFFF',
+      backgroundElement: '#E9F8F2',
+      backgroundSelected: '#CFEFE3',
+      textSecondary: '#416960',
+      accent: '#08745A',
+      accentSoft: 'rgba(8,116,90,0.14)',
+      accentText: '#FFFFFF',
+      onAccent: '#FFFFFF',
+      hero: '#A5EAD2',
+      heroText: '#073B30',
+      heroAccent: '#08604B',
+      income: '#08745A',
+      expense: '#B83253',
+      positive: '#08745A',
+      negative: '#B83253',
+      border: '#CBE5DC',
+    },
+    dark: {
+      text: '#EAF8F3',
+      background: '#071A16',
+      backgroundElement: '#10291F',
+      backgroundSelected: '#1B3D32',
+      textSecondary: '#A3C4BA',
+      accent: '#7FE0C0',
+      accentSoft: 'rgba(127,224,192,0.14)',
+      accentText: '#062A21',
+      onAccent: '#062A21',
+      hero: '#134536',
+      heroText: '#EAF8F3',
+      heroAccent: '#9BE8CD',
+      income: '#7FE0C0',
+      expense: '#FF92A9',
+      positive: '#7FE0C0',
+      negative: '#FF92A9',
+      border: '#24473B',
+    },
   },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    accent: Brand.lime,
-    accentSoft: 'rgba(159,232,112,0.16)',
-    accentText: Brand.forest,
-    onAccent: Brand.forest,
-    hero: Brand.forest,
-    heroText: '#ffffff',
-    heroAccent: Brand.lime,
-    income: '#3DD68C',
-    expense: '#FF6369',
-    positive: '#3DD68C',
-    negative: '#FF6369',
-    border: '#2E3135',
+  // Autumn sky
+  sky: {
+    light: {
+      text: '#0C2F4E',
+      background: '#FFFFFF',
+      backgroundElement: '#E8F4FE',
+      backgroundSelected: '#CDE6FB',
+      textSecondary: '#476479',
+      accent: '#1262AB',
+      accentSoft: 'rgba(18,98,171,0.14)',
+      accentText: '#FFFFFF',
+      onAccent: '#FFFFFF',
+      hero: '#A8DAFF',
+      heroText: '#0C2F4E',
+      heroAccent: '#0E4F8B',
+      income: '#0B7259',
+      expense: '#AD3520',
+      positive: '#0B7259',
+      negative: '#AD3520',
+      border: '#CDE0EE',
+    },
+    dark: {
+      text: '#EAF4FC',
+      background: '#08151F',
+      backgroundElement: '#102433',
+      backgroundSelected: '#1B384D',
+      textSecondary: '#A5BFD1',
+      accent: '#8CCBFF',
+      accentSoft: 'rgba(140,203,255,0.14)',
+      accentText: '#062138',
+      onAccent: '#062138',
+      hero: '#143F61',
+      heroText: '#EAF4FC',
+      heroAccent: '#A8DAFF',
+      income: '#7FE0C0',
+      expense: '#FF9C86',
+      positive: '#7FE0C0',
+      negative: '#FF9C86',
+      border: '#25455B',
+    },
   },
 } as const
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark
+export type Look = keyof typeof Colors
+export type Theme = (typeof Colors)[Look]['light' | 'dark']
+export type ThemeColor = keyof Theme
+
+/** Bundled font with Latin and Bangla letters (assets/fonts, linked in app.json). */
+export const FONT = 'Hind Siliguri'
 
 export const Fonts = Platform.select({
   ios: {

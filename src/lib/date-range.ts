@@ -1,11 +1,9 @@
+import { type Lang, strings } from '@/i18n'
+import { localDigits } from '@/lib/format'
+
 export type Gran = 'week' | 'month' | 'year' | 'all'
 
-export const GRANS: { key: Gran; label: string }[] = [
-  { key: 'week', label: 'This week' },
-  { key: 'month', label: 'This month' },
-  { key: 'year', label: 'This year' },
-  { key: 'all', label: 'All time' },
-]
+export const GRANS: Gran[] = ['week', 'month', 'year', 'all']
 
 const MS_DAY = 86400000
 
@@ -17,10 +15,12 @@ export function dayStart(epochMs: number): number {
 }
 
 /** Human day header: Today / Yesterday / "Monday, 22 Jun". */
-export function dayLabel(dayStartMs: number, todayStartMs: number): string {
-  if (dayStartMs === todayStartMs) return 'Today'
-  if (dayStartMs === todayStartMs - MS_DAY) return 'Yesterday'
-  return new Date(dayStartMs).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })
+export function dayLabel(dayStartMs: number, todayStartMs: number, lang: Lang): string {
+  const t = strings(lang)
+  if (dayStartMs === todayStartMs) return t.common.today
+  if (dayStartMs === todayStartMs - MS_DAY) return t.common.yesterday
+  const d = new Date(dayStartMs)
+  return localDigits(`${t.weekdays[d.getDay()]}, ${d.getDate()} ${t.monthsShort[d.getMonth()]}`, lang)
 }
 
 /** Group date-bearing rows into [dayStart, rows][] sorted newest-first. */
@@ -75,23 +75,22 @@ export function shiftAnchor(gran: Gran, anchor: Date, dir: 1 | -1): Date {
   }
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-export const MONTHS_FULL = MONTHS
-
-export function periodLabel(gran: Gran, anchor: Date): string {
+export function periodLabel(gran: Gran, anchor: Date, lang: Lang): string {
+  const t = strings(lang)
+  const months = t.monthsShort
   const { start, end } = bounds(gran, anchor)
   switch (gran) {
     case 'week': {
       const s = new Date(start)
       const e = new Date(end - MS_DAY)
-      return `${MONTHS[s.getMonth()]} ${s.getDate()} – ${MONTHS[e.getMonth()]} ${e.getDate()}`
+      return localDigits(`${s.getDate()} ${months[s.getMonth()]} – ${e.getDate()} ${months[e.getMonth()]}`, lang)
     }
     case 'month':
-      return `${MONTHS[anchor.getMonth()]} ${anchor.getFullYear()}`
+      return localDigits(`${months[anchor.getMonth()]} ${anchor.getFullYear()}`, lang)
     case 'year':
-      return `${anchor.getFullYear()}`
+      return localDigits(anchor.getFullYear(), lang)
     case 'all':
     default:
-      return 'All time'
+      return t.period.allTime
   }
 }

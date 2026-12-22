@@ -1,7 +1,7 @@
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { ActivityIndicator, StyleSheet, useColorScheme } from 'react-native'
+import { ActivityIndicator, StyleSheet } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { AuthProvider } from '@/auth/auth-context'
@@ -13,14 +13,17 @@ import { SmsImporter } from '@/components/sms-importer'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { WidgetUpdater } from '@/components/widget-updater'
-import { Brand, Spacing } from '@/constants/theme'
+import { FONT, Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import migrations from '@/db/migrations'
+import { PreferencesProvider, useT } from '@/hooks/use-preferences'
+import { useScheme, useTheme } from '@/hooks/use-theme'
 
 function GateView({ message }: { message: string }) {
+  const theme = useTheme()
   return (
     <ThemedView style={styles.center}>
-      <ActivityIndicator color={Brand.emerald} />
+      <ActivityIndicator color={theme.accent} />
       <ThemedText type="small" style={styles.gap}>
         {message}
       </ThemedText>
@@ -29,62 +32,100 @@ function GateView({ message }: { message: string }) {
 }
 
 function RootNavigator() {
+  const t = useT()
   // The navigator is ALWAYS mounted; LockOverlay covers it when locked so the
   // current route + any in-progress form state survive a re-lock.
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="wallet/[id]" options={{ headerShown: true, title: 'Wallet' }} />
-      <Stack.Screen name="transaction/[id]" options={{ headerShown: true, title: 'Transaction' }} />
-      <Stack.Screen name="person/[id]" options={{ headerShown: true, title: 'Person' }} />
-      <Stack.Screen name="debt/[id]" options={{ headerShown: true, title: 'Debt' }} />
-      <Stack.Screen name="recurring" options={{ headerShown: true, title: 'Recurring' }} />
-      <Stack.Screen name="reports" options={{ headerShown: true, title: 'Reports' }} />
+      <Stack.Screen name="wallet/[id]" options={{ headerShown: true, title: t.common.wallet }} />
+      <Stack.Screen name="transaction/[id]" options={{ headerShown: true, title: t.tx.title }} />
+      <Stack.Screen name="person/[id]" options={{ headerShown: true, title: t.people.title }} />
+      <Stack.Screen name="debt/[id]" options={{ headerShown: true, title: t.people.records }} />
+      <Stack.Screen name="recurring" options={{ headerShown: true, title: t.recurring.title }} />
+      <Stack.Screen name="reports" options={{ headerShown: true, title: t.reports.title }} />
       <Stack.Screen
         name="modals/transaction-form"
-        options={{ presentation: 'modal', headerShown: true, title: 'New transaction' }}
+        options={{ presentation: 'modal', headerShown: true, title: t.tx.new }}
       />
       <Stack.Screen
         name="modals/wallet-form"
-        options={{ presentation: 'modal', headerShown: true, title: 'New wallet' }}
+        options={{ presentation: 'modal', headerShown: true, title: t.wallets.newWallet }}
       />
       <Stack.Screen
         name="modals/person-form"
-        options={{ presentation: 'modal', headerShown: true, title: 'New person' }}
+        options={{ presentation: 'modal', headerShown: true, title: t.people.new }}
       />
       <Stack.Screen
         name="modals/debt-form"
-        options={{ presentation: 'modal', headerShown: true, title: 'Lend / Borrow' }}
+        options={{ presentation: 'modal', headerShown: true, title: t.people.lendBorrow }}
       />
       <Stack.Screen
         name="modals/payment-form"
-        options={{ presentation: 'modal', headerShown: true, title: 'Record payment' }}
+        options={{ presentation: 'modal', headerShown: true, title: t.debt.record }}
       />
       <Stack.Screen
         name="modals/transfer-form"
-        options={{ presentation: 'modal', headerShown: true, title: 'Transfer' }}
+        options={{ presentation: 'modal', headerShown: true, title: t.common.transfer }}
       />
-      <Stack.Screen name="modals/receipt" options={{ presentation: 'modal', headerShown: true, title: 'Receipt' }} />
+      <Stack.Screen name="modals/receipt" options={{ presentation: 'modal', headerShown: true, title: t.tx.receipt }} />
       <Stack.Screen
         name="modals/recurring-form"
-        options={{ presentation: 'modal', headerShown: true, title: 'New recurring' }}
+        options={{ presentation: 'modal', headerShown: true, title: t.recurring.new }}
       />
-      <Stack.Screen
-        name="modals/change-pin"
-        options={{ presentation: 'modal', headerShown: true, title: 'Change PIN' }}
-      />
+      <Stack.Screen name="modals/change-pin" options={{ presentation: 'modal', headerShown: true, title: t.pin.new }} />
     </Stack>
   )
 }
 
+function App() {
+  const theme = useTheme()
+  const dark = useScheme() === 'dark'
+  const base = dark ? DarkTheme : DefaultTheme
+  // Native headers and screen backgrounds in the chosen look and font.
+  const navigationTheme = {
+    ...base,
+    colors: {
+      primary: theme.accent,
+      background: theme.background,
+      card: theme.background,
+      text: theme.text,
+      border: theme.border,
+      notification: theme.expense,
+    },
+    fonts: {
+      regular: { fontFamily: FONT, fontWeight: '400' as const },
+      medium: { fontFamily: FONT, fontWeight: '500' as const },
+      bold: { fontFamily: FONT, fontWeight: '600' as const },
+      heavy: { fontFamily: FONT, fontWeight: '700' as const },
+    },
+  }
+
+  return (
+    <ThemeProvider value={navigationTheme}>
+      <AuthProvider>
+        <ConfirmProvider>
+          <RootNavigator />
+          <SmsImporter />
+          <RecurringRunner />
+          <WidgetUpdater />
+          <NotificationRouter />
+          <LockOverlay />
+          <StatusBar style={dark ? 'light' : 'dark'} />
+        </ConfirmProvider>
+      </AuthProvider>
+    </ThemeProvider>
+  )
+}
+
 export default function RootLayout() {
-  const colorScheme = useColorScheme()
+  const t = useT()
   const { success, error } = useMigrations(db, migrations)
 
   if (error) {
     return (
       <ThemedView style={styles.center}>
-        <ThemedText type="subtitle">Database error</ThemedText>
+        <ThemedText type="subtitle">{t.common.databaseError}</ThemedText>
         <ThemedText type="small" style={styles.gap}>
           {error.message}
         </ThemedText>
@@ -92,23 +133,13 @@ export default function RootLayout() {
     )
   }
 
-  if (!success) return <GateView message="Preparing database…" />
+  if (!success) return <GateView message={t.common.preparing} />
 
   return (
     <GestureHandlerRootView style={styles.flex}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <AuthProvider>
-          <ConfirmProvider>
-            <RootNavigator />
-            <SmsImporter />
-            <RecurringRunner />
-            <WidgetUpdater />
-            <NotificationRouter />
-            <LockOverlay />
-            <StatusBar style="auto" />
-          </ConfirmProvider>
-        </AuthProvider>
-      </ThemeProvider>
+      <PreferencesProvider>
+        <App />
+      </PreferencesProvider>
     </GestureHandlerRootView>
   )
 }

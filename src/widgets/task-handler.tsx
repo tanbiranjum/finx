@@ -1,6 +1,6 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget'
 
-import { BalanceWidget } from './balance-widget'
+import { renderBalanceWidget } from './balance-widget'
 import { getWidgetData } from './data'
 
 /**
@@ -13,7 +13,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED': {
       const data = await getWidgetData()
-      props.renderWidget(<BalanceWidget {...data} />)
+      props.renderWidget(renderBalanceWidget(data))
       break
     }
     default:

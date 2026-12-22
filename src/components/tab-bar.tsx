@@ -7,17 +7,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap
 
 /** A single tab with an animated pill + icon pop on focus. */
 function TabItem({
+  label,
   meta,
   focused,
   onPress,
 }: {
-  meta: { label: string; icon: IconName; iconActive: IconName }
+  label: string
+  meta: { icon: IconName; iconActive: IconName }
   focused: boolean
   onPress: () => void
 }) {
@@ -37,32 +40,39 @@ function TabItem({
   )
 
   return (
-    <Pressable onPress={onPress} style={styles.tab} hitSlop={6}>
+    <Pressable
+      onPress={onPress}
+      style={styles.tab}
+      hitSlop={6}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}>
       <View style={styles.pillWrap}>
         <Animated.View style={[styles.pill, { backgroundColor: theme.accentSoft }, pillStyle]} />
         <Animated.View style={iconStyle}>
           <MaterialCommunityIcons name={focused ? meta.iconActive : meta.icon} size={24} color={color} />
         </Animated.View>
       </View>
-      <ThemedText type="small" style={[styles.label, { color, fontWeight: focused ? '700' : '500' }]}>
-        {meta.label}
+      <ThemedText type="small" numberOfLines={1} style={[styles.label, { color, fontWeight: focused ? '700' : '500' }]}>
+        {label}
       </ThemedText>
     </Pressable>
   )
 }
 
-/** Per-route label + (outline / filled) icon pair. */
-const TABS: Record<string, { label: string; icon: IconName; iconActive: IconName }> = {
-  index: { label: 'Home', icon: 'home-outline', iconActive: 'home' },
-  wallets: { label: 'Wallets', icon: 'wallet-outline', iconActive: 'wallet' },
-  activity: { label: 'Activity', icon: 'swap-vertical', iconActive: 'swap-vertical' },
-  people: { label: 'People', icon: 'account-group-outline', iconActive: 'account-group' },
-  settings: { label: 'Settings', icon: 'cog-outline', iconActive: 'cog' },
+/** Per-route (outline / filled) icon pair. */
+const TABS: Record<string, { icon: IconName; iconActive: IconName }> = {
+  index: { icon: 'home-outline', iconActive: 'home' },
+  wallets: { icon: 'wallet-outline', iconActive: 'wallet' },
+  activity: { icon: 'swap-vertical', iconActive: 'swap-vertical' },
+  people: { icon: 'account-group-outline', iconActive: 'account-group' },
+  settings: { icon: 'cog-outline', iconActive: 'cog' },
 }
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const { home, ...rest } = useT().tabs
+  const labels = { index: home, ...rest }
 
   return (
     <View
@@ -85,7 +95,15 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           if (!focused && !event.defaultPrevented) navigation.navigate(route.name)
         }
 
-        return <TabItem key={route.key} meta={meta} focused={focused} onPress={onPress} />
+        return (
+          <TabItem
+            key={route.key}
+            label={labels[route.name as keyof typeof labels]}
+            meta={meta}
+            focused={focused}
+            onPress={onPress}
+          />
+        )
       })}
     </View>
   )
@@ -100,11 +118,11 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, alignItems: 'center', gap: 2 },
   pillWrap: {
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 999 },
-  label: { fontSize: 11, lineHeight: 14 },
+  label: { fontSize: 12, lineHeight: 18 },
 })

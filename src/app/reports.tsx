@@ -11,9 +11,10 @@ import { ThemedView } from '@/components/themed-view'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { transactions, wallets } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type WalletIconName } from '@/lib/categories'
-import { bounds, type Gran, MONTHS_FULL, periodLabel, shiftAnchor } from '@/lib/date-range'
+import { categoryLabel, EXPENSE_CATEGORIES, INCOME_CATEGORIES, type WalletIconName } from '@/lib/categories'
+import { bounds, type Gran, periodLabel, shiftAnchor } from '@/lib/date-range'
 
 type CatType = 'expense' | 'income'
 
@@ -30,6 +31,8 @@ function Bar({ pct, color, track }: { pct: number; color: string; track: string 
 
 export default function ReportsScreen() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const now = useMemo(() => new Date(), [])
 
   const [gran, setGran] = useState<Gran>('month')
@@ -79,17 +82,22 @@ export default function ReportsScreen() {
   // Spending per wallet (expenses) for the period.
   const byWallet = useMemo(() => {
     const map = new Map<string, { name: string; color: string; amount: number }>()
-    for (const t of inRange) {
-      if (t.type !== 'expense') continue
-      const key = String(t.walletId)
+    for (const x of inRange) {
+      if (x.type !== 'expense') continue
+      const key = String(x.walletId)
       const cur = map.get(key)
-      if (cur) cur.amount += t.amount
-      else map.set(key, { name: t.walletName ?? 'Unknown', color: t.walletColor ?? theme.accent, amount: t.amount })
+      if (cur) cur.amount += x.amount
+      else
+        map.set(key, {
+          name: x.walletName ?? t.wallets.unknown,
+          color: x.walletColor ?? theme.accent,
+          amount: x.amount,
+        })
     }
     const rows = [...map.values()].sort((a, b) => b.amount - a.amount)
     const max = rows.reduce((m, r) => Math.max(m, r.amount), 1)
     return { rows, max }
-  }, [inRange, theme.accent])
+  }, [inRange, theme.accent, t])
 
   // Last 6 months income vs expense (independent of the period selector).
   const trend = useMemo(() => {
@@ -100,16 +108,16 @@ export default function ReportsScreen() {
       const endMs = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime()
       let inc = 0
       let exp = 0
-      for (const t of all) {
-        if (t.date < start || t.date >= endMs) continue
-        if (t.type === 'income') inc += t.amount
-        else exp += t.amount
+      for (const x of all) {
+        if (x.date < start || x.date >= endMs) continue
+        if (x.type === 'income') inc += x.amount
+        else exp += x.amount
       }
-      months.push({ label: MONTHS_FULL[d.getMonth()], income: inc, expense: exp })
+      months.push({ label: t.monthsShort[d.getMonth()], income: inc, expense: exp })
     }
     const max = months.reduce((m, x) => Math.max(m, x.income, x.expense), 1)
     return { months, max }
-  }, [all, now])
+  }, [all, now, t])
 
   const canStep = gran !== 'all'
 
@@ -120,13 +128,14 @@ export default function ReportsScreen() {
         <View style={styles.periodRow}>
           <Pressable onPress={() => setPickerOpen(true)} style={styles.period}>
             <ThemedText type="default" style={{ fontWeight: '700' }}>
-              {periodLabel(gran, anchor)}
+              {periodLabel(gran, anchor, f.lang)}
             </ThemedText>
             <MaterialCommunityIcons name="menu-down" size={18} color={theme.textSecondary} />
           </Pressable>
           <View style={styles.spacer} />
           <Pressable
             onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, -1))}
+            accessibilityLabel={t.common.previous}
             disabled={!canStep}
             hitSlop={6}
             style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
@@ -134,6 +143,7 @@ export default function ReportsScreen() {
           </Pressable>
           <Pressable
             onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, 1))}
+            accessibilityLabel={t.common.next}
             disabled={!canStep}
             hitSlop={6}
             style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
@@ -146,22 +156,22 @@ export default function ReportsScreen() {
           <View style={styles.ioRow}>
             <View>
               <ThemedText type="small" themeColor="textSecondary">
-                Income
+                {t.common.income}
               </ThemedText>
-              <Money value={income} themeColor="income" type="smallBold" />
+              <Money value={income} showPlus themeColor="income" type="smallBold" />
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <ThemedText type="small" themeColor="textSecondary">
-                Expense
+                {t.common.expense}
               </ThemedText>
-              <Money value={expense} themeColor="expense" type="smallBold" />
+              <Money value={-expense} themeColor="expense" type="smallBold" />
             </View>
           </View>
           <Bar pct={(income / inOutMax) * 100} color={theme.income} track={theme.background} />
           <Bar pct={(expense / inOutMax) * 100} color={theme.expense} track={theme.background} />
           <View style={styles.netRow}>
             <ThemedText type="small" themeColor="textSecondary">
-              Net
+              {t.reports.net}
             </ThemedText>
             <Money value={net} themeColor={net >= 0 ? 'positive' : 'negative'} type="smallBold" />
           </View>
@@ -169,17 +179,19 @@ export default function ReportsScreen() {
 
         {/* category breakdown */}
         <View style={styles.sectionHead}>
-          <ThemedText type="subtitle">By category</ThemedText>
+          <ThemedText type="subtitle" style={styles.sectionTitle}>
+            {t.reports.byCategory}
+          </ThemedText>
           <View style={[styles.segment, { backgroundColor: theme.backgroundElement }]}>
-            {(['expense', 'income'] as CatType[]).map((t) => (
+            {(['expense', 'income'] as CatType[]).map((k) => (
               <Pressable
-                key={t}
-                onPress={() => setCatType(t)}
-                style={[styles.segItem, catType === t && { backgroundColor: theme.accent }]}>
+                key={k}
+                onPress={() => setCatType(k)}
+                style={[styles.segItem, catType === k && { backgroundColor: theme.accent }]}>
                 <ThemedText
                   type="small"
-                  style={{ color: catType === t ? theme.onAccent : theme.text, fontWeight: '700' }}>
-                  {t === 'expense' ? 'Expense' : 'Income'}
+                  style={{ color: catType === k ? theme.onAccent : theme.text, fontWeight: '700' }}>
+                  {k === 'expense' ? t.common.expense : t.common.income}
                 </ThemedText>
               </Pressable>
             ))}
@@ -189,7 +201,7 @@ export default function ReportsScreen() {
         <ThemedView type="backgroundElement" style={styles.card}>
           {categories.rows.length === 0 ? (
             <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-              No {catType} this period.
+              {catType === 'expense' ? t.reports.noExpense : t.reports.noIncome}
             </ThemedText>
           ) : (
             categories.rows.map((r) => {
@@ -205,9 +217,9 @@ export default function ReportsScreen() {
                         size={18}
                         color={theme.text}
                       />
-                      <ThemedText type="default">{meta?.label ?? r.key}</ThemedText>
+                      <ThemedText type="default">{categoryLabel(r.key, f.lang)}</ThemedText>
                       <ThemedText type="small" themeColor="textSecondary">
-                        {pct.toFixed(0)}%
+                        {f.digits(pct.toFixed(0))}%
                       </ThemedText>
                     </View>
                     <Money value={r.amount} type="smallBold" />
@@ -221,12 +233,12 @@ export default function ReportsScreen() {
 
         {/* per-wallet spending */}
         <ThemedText type="subtitle" style={styles.sectionTitle}>
-          Spending by wallet
+          {t.reports.byWallet}
         </ThemedText>
         <ThemedView type="backgroundElement" style={styles.card}>
           {byWallet.rows.length === 0 ? (
             <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-              No spending this period.
+              {t.reports.noExpense}
             </ThemedText>
           ) : (
             byWallet.rows.map((w) => (
@@ -246,7 +258,7 @@ export default function ReportsScreen() {
 
         {/* 6-month trend */}
         <ThemedText type="subtitle" style={styles.sectionTitle}>
-          Last 6 months
+          {t.reports.last6}
         </ThemedText>
         <ThemedView type="backgroundElement" style={styles.card}>
           <View style={styles.trend}>
@@ -262,7 +274,8 @@ export default function ReportsScreen() {
                   <View
                     style={[
                       styles.trendBar,
-                      { height: `${(m.expense / trend.max) * 100}%`, backgroundColor: theme.expense },
+                      styles.hollow,
+                      { height: `${(m.expense / trend.max) * 100}%`, borderColor: theme.expense },
                     ]}
                   />
                 </View>
@@ -276,13 +289,13 @@ export default function ReportsScreen() {
             <View style={styles.legendItem}>
               <View style={[styles.dot, { backgroundColor: theme.income }]} />
               <ThemedText type="small" themeColor="textSecondary">
-                Income
+                {t.common.income}
               </ThemedText>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.dot, { backgroundColor: theme.expense }]} />
+              <View style={[styles.dot, styles.hollow, { borderColor: theme.expense }]} />
               <ThemedText type="small" themeColor="textSecondary">
-                Expense
+                {t.common.expense}
               </ThemedText>
             </View>
           </View>
@@ -308,27 +321,34 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.three, paddingBottom: Spacing.six, gap: Spacing.three },
   periodRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  period: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  period: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 1 },
   spacer: { flex: 1 },
-  arrow: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
+  arrow: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: Spacing.four, padding: Spacing.three, gap: Spacing.two },
   ioRow: { flexDirection: 'row', justifyContent: 'space-between' },
   netRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.one },
   barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 4 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { marginTop: Spacing.one },
-  segment: { flexDirection: 'row', borderRadius: Spacing.two, padding: Spacing.half },
-  segItem: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: Spacing.two },
+  sectionHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionTitle: { fontSize: 22, lineHeight: 34, marginTop: Spacing.one },
+  segment: { flexDirection: 'row', borderRadius: 16, padding: Spacing.half },
+  segItem: { paddingHorizontal: Spacing.three, minHeight: 48, justifyContent: 'center', borderRadius: 14 },
   catRow: { gap: Spacing.one, paddingVertical: Spacing.half },
   catTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   catLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1 },
   empty: { textAlign: 'center', paddingVertical: Spacing.three },
   dot: { width: 12, height: 12, borderRadius: 6 },
-  trend: { flexDirection: 'row', alignItems: 'flex-end', height: 120, gap: Spacing.one },
+  trend: { flexDirection: 'row', alignItems: 'flex-end', height: 128, gap: Spacing.one },
   trendCol: { flex: 1, alignItems: 'center', gap: Spacing.one },
   trendBars: { flexDirection: 'row', alignItems: 'flex-end', height: 100, gap: 2 },
   trendBar: { width: 10, borderTopLeftRadius: 3, borderTopRightRadius: 3, minHeight: 2 },
+  hollow: { borderWidth: 2 },
   legend: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.three, marginTop: Spacing.one },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
 })

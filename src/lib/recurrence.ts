@@ -1,3 +1,6 @@
+import { type Lang, strings } from '@/i18n'
+import { localDigits } from '@/lib/format'
+
 export type Frequency = 'daily' | 'weekly' | 'monthly' | 'yearly'
 
 /** Which day a schedule lands on. Only the field for the chosen frequency matters. */
@@ -7,15 +10,7 @@ export type Anchor = {
   month?: number | null // 0=Jan … 11=Dec (yearly)
 }
 
-export const FREQUENCIES: { key: Frequency; label: string; unit: string }[] = [
-  { key: 'daily', label: 'Daily', unit: 'day' },
-  { key: 'weekly', label: 'Weekly', unit: 'week' },
-  { key: 'monthly', label: 'Monthly', unit: 'month' },
-  { key: 'yearly', label: 'Yearly', unit: 'year' },
-]
-
-export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const FREQUENCIES: Frequency[] = ['daily', 'weekly', 'monthly', 'yearly']
 
 function lastDayOfMonth(year: number, monthIndex: number): number {
   return new Date(year, monthIndex + 1, 0).getDate()
@@ -91,14 +86,16 @@ export function advance(fromMs: number, freq: Frequency, interval: number, ancho
 }
 
 /** Human label, e.g. "Monthly · day 15" or "Every 2 weeks · Sun". */
-export function scheduleLabel(freq: Frequency, interval = 1, anchor?: Anchor): string {
-  const f = FREQUENCIES.find((x) => x.key === freq)
-  const base = !f ? freq : interval <= 1 ? f.label : `Every ${interval} ${f.unit}s`
+export function scheduleLabel(freq: Frequency, interval: number, anchor: Anchor, lang: Lang): string {
+  const t = strings(lang)
+  const digits = (n: number) => localDigits(n, lang)
+  const base = interval <= 1 ? t.recurring.frequency[freq] : t.recurring.everyN[freq](digits(interval))
 
-  if (freq === 'weekly' && anchor?.weekday != null) return `${base} · ${WEEKDAYS[anchor.weekday]}`
-  if (freq === 'monthly' && anchor?.dayOfMonth != null) return `${base} · day ${anchor.dayOfMonth}`
-  if (freq === 'yearly' && anchor?.month != null) {
-    return `${base} · ${MONTHS[anchor.month]} ${anchor.dayOfMonth ?? ''}`.trim()
+  if (freq === 'weekly' && anchor.weekday != null) return `${base} · ${t.weekdaysShort[anchor.weekday]}`
+  if (freq === 'monthly' && anchor.dayOfMonth != null) return `${base} · ${t.recurring.dayN(digits(anchor.dayOfMonth))}`
+  if (freq === 'yearly' && anchor.month != null) {
+    const day = anchor.dayOfMonth != null ? `${digits(anchor.dayOfMonth)} ` : ''
+    return `${base} · ${day}${t.monthsInDate[anchor.month]}`
   }
   return base
 }

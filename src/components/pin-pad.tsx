@@ -2,8 +2,11 @@ import * as Haptics from 'expo-haptics'
 import { useCallback, useState } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 
+import { useReducedMotion } from 'react-native-reanimated'
+
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const
@@ -19,19 +22,23 @@ type Props = {
 
 export function PinPad({ title, subtitle, pinLength = 4, onComplete, footer }: Props) {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
+  const reduceMotion = useReducedMotion()
   const [entry, setEntry] = useState('')
   const [busy, setBusy] = useState(false)
   const [shake] = useState(() => new Animated.Value(0))
 
   const runShake = useCallback(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
+    if (reduceMotion) return
     Animated.sequence([
       Animated.timing(shake, { toValue: 12, duration: 50, useNativeDriver: true }),
       Animated.timing(shake, { toValue: -12, duration: 50, useNativeDriver: true }),
       Animated.timing(shake, { toValue: 8, duration: 50, useNativeDriver: true }),
       Animated.timing(shake, { toValue: 0, duration: 50, useNativeDriver: true }),
     ]).start()
-  }, [shake])
+  }, [shake, reduceMotion])
 
   const submit = useCallback(
     async (pin: string) => {
@@ -93,13 +100,15 @@ export function PinPad({ title, subtitle, pinLength = 4, onComplete, footer }: P
             <Pressable
               key={i}
               onPress={() => press(key)}
+              accessibilityRole="button"
+              accessibilityLabel={key === 'del' ? t.pin.deleteKey : undefined}
               style={({ pressed }) => [
                 styles.key,
                 key !== 'del' && {
                   backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
                 },
               ]}>
-              <ThemedText style={styles.keyLabel}>{key === 'del' ? '⌫' : key}</ThemedText>
+              <ThemedText style={styles.keyLabel}>{key === 'del' ? '⌫' : f.digits(key)}</ThemedText>
             </Pressable>
           ),
         )}
@@ -127,6 +136,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  keyLabel: { fontSize: 28, fontWeight: '500' },
+  keyLabel: { fontSize: 28, lineHeight: 42, fontWeight: '500' },
   footer: { alignItems: 'center' },
 })

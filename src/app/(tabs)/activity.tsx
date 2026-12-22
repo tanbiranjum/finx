@@ -3,7 +3,7 @@ import { desc, eq } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { EmptyState } from '@/components/empty-state'
@@ -12,22 +12,28 @@ import { PeriodPicker } from '@/components/period-picker'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { TransactionRow } from '@/components/transaction-row'
+import { Button } from '@/components/ui/button'
+import { Footer } from '@/components/ui/footer'
+import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
 import { transactions, wallets } from '@/db/schema'
+import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { categoryLabel, EXPENSE_CATEGORIES, INCOME_CATEGORIES, type WalletIconName } from '@/lib/categories'
 import { bounds, dayLabel, type Gran, groupByDay, periodLabel, shiftAnchor } from '@/lib/date-range'
 
 type Filter = 'all' | 'income' | 'expense'
-const TYPE_LABEL: Record<Filter, string> = { all: 'All', income: 'Income', expense: 'Expense' }
 const ALL_CATEGORIES = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES].filter(
   (c, i, a) => a.findIndex((x) => x.key === c.key) === i,
 )
 
 export default function ActivityScreen() {
   const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
   const router = useRouter()
+  const typeLabel: Record<Filter, string> = { all: t.common.all, income: t.common.income, expense: t.common.expense }
   const now = useMemo(() => new Date(), [])
   const todayStart = useMemo(() => {
     const d = new Date(now)
@@ -48,7 +54,7 @@ export default function ActivityScreen() {
     db.select({ id: wallets.id, name: wallets.name, color: wallets.color, icon: wallets.icon }).from(wallets),
   )
 
-  const { data } = useLiveQuery(
+  const { data, updatedAt } = useLiveQuery(
     db
       .select({
         id: transactions.id,
@@ -74,13 +80,16 @@ export default function ActivityScreen() {
   const income = inRange.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
   const spent = inRange.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
 
+  // A wallet deleted while selected must not keep filtering the list.
+  const activeWallets = walletIds.filter((id) => walletList?.some((w) => w.id === id))
+
   const q = query.trim().toLowerCase()
-  const rows = inRange.filter((t) => {
-    if (filter !== 'all' && t.type !== filter) return false
-    if (category && t.category !== category) return false
-    if (walletIds.length && !walletIds.includes(t.walletId)) return false
+  const rows = inRange.filter((x) => {
+    if (filter !== 'all' && x.type !== filter) return false
+    if (category && x.category !== category) return false
+    if (activeWallets.length && !activeWallets.includes(x.walletId)) return false
     if (q) {
-      const hay = `${t.note ?? ''} ${categoryLabel(t.category)} ${t.walletName ?? ''}`.toLowerCase()
+      const hay = `${x.note ?? ''} ${categoryLabel(x.category, f.lang)} ${x.walletName ?? ''}`.toLowerCase()
       if (!hay.includes(q)) return false
     }
     return true
@@ -104,26 +113,36 @@ export default function ActivityScreen() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Search transactions..."
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.searchInput, { color: theme.text }]}
+              placeholder={t.activity.search}
+              style={styles.searchInput}
             />
             {query.length ? (
-              <Pressable onPress={() => setQuery('')} hitSlop={8}>
+              <Pressable onPress={() => setQuery('')} hitSlop={16}>
                 <MaterialCommunityIcons name="close-circle" size={16} color={theme.textSecondary} />
               </Pressable>
             ) : null}
           </View>
 
+          <Pressable
+            onPress={() => setFilterOpen(true)}
+            accessibilityLabel={t.activity.filter}
+            style={[styles.filterBtn, { backgroundColor: theme.backgroundElement }]}>
+            <MaterialCommunityIcons name="filter-variant" size={20} color={theme.text} />
+            {filterActive ? <View style={[styles.filterDot, { backgroundColor: theme.expense }]} /> : null}
+          </Pressable>
+        </View>
+
+        <View style={styles.topRow}>
           <Pressable onPress={() => setPickerOpen(true)} style={styles.period}>
             <ThemedText type="default" style={{ fontWeight: '700' }}>
-              {periodLabel(gran, anchor)}
+              {periodLabel(gran, anchor, f.lang)}
             </ThemedText>
             <MaterialCommunityIcons name="menu-down" size={18} color={theme.textSecondary} />
           </Pressable>
-
+          <View style={styles.flex} />
           <Pressable
             onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, -1))}
+            accessibilityLabel={t.common.previous}
             disabled={!canStep}
             hitSlop={6}
             style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
@@ -131,6 +150,7 @@ export default function ActivityScreen() {
           </Pressable>
           <Pressable
             onPress={() => canStep && setAnchor((a) => shiftAnchor(gran, a, 1))}
+            accessibilityLabel={t.common.next}
             disabled={!canStep}
             hitSlop={6}
             style={[styles.arrow, { backgroundColor: theme.backgroundElement, opacity: canStep ? 1 : 0.3 }]}>
@@ -139,46 +159,43 @@ export default function ActivityScreen() {
         </View>
 
         {/* filter chips */}
-        <View style={styles.chipsRow}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chips}
-            style={styles.chipsScroll}>
-            {(walletList ?? []).map((w) => {
-              const active = walletIds.includes(w.id)
-              return (
+        {(walletList ?? []).length > 1 || category ? (
+          <View style={styles.chipsRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chips}
+              style={styles.chipsScroll}>
+              {(walletList ?? []).map((w) => {
+                const active = walletIds.includes(w.id)
+                return (
+                  <Pressable
+                    key={w.id}
+                    onPress={() => toggleWallet(w.id)}
+                    style={[
+                      styles.chip,
+                      { backgroundColor: theme.backgroundElement, borderColor: active ? w.color : 'transparent' },
+                    ]}>
+                    <MaterialCommunityIcons name={w.icon as WalletIconName} size={16} color={w.color} />
+                    <ThemedText type="small" style={{ fontWeight: '600' }}>
+                      {w.name}
+                    </ThemedText>
+                  </Pressable>
+                )
+              })}
+              {category ? (
                 <Pressable
-                  key={w.id}
-                  onPress={() => toggleWallet(w.id)}
-                  style={[
-                    styles.chip,
-                    { backgroundColor: theme.backgroundElement, borderColor: active ? w.color : 'transparent' },
-                  ]}>
-                  <MaterialCommunityIcons name={w.icon as WalletIconName} size={16} color={w.color} />
+                  onPress={() => setCategory(null)}
+                  style={[styles.chip, { backgroundColor: theme.backgroundElement, borderColor: theme.accent }]}>
                   <ThemedText type="small" style={{ fontWeight: '600' }}>
-                    {w.name}
+                    {categoryLabel(category, f.lang)}
                   </ThemedText>
+                  <MaterialCommunityIcons name="close" size={14} color={theme.textSecondary} />
                 </Pressable>
-              )
-            })}
-            {category ? (
-              <Pressable
-                onPress={() => setCategory(null)}
-                style={[styles.chip, { backgroundColor: theme.backgroundElement, borderColor: theme.accent }]}>
-                <ThemedText type="small" style={{ fontWeight: '600' }}>
-                  {categoryLabel(category)}
-                </ThemedText>
-                <MaterialCommunityIcons name="close" size={14} color={theme.textSecondary} />
-              </Pressable>
-            ) : null}
-          </ScrollView>
-
-          <Pressable onPress={() => setFilterOpen(true)} style={[styles.filterBtn, { backgroundColor: theme.accent }]}>
-            <MaterialCommunityIcons name="filter-variant" size={20} color={theme.onAccent} />
-            {filterActive ? <View style={[styles.filterDot, { backgroundColor: theme.expense }]} /> : null}
-          </Pressable>
-        </View>
+              ) : null}
+            </ScrollView>
+          </View>
+        ) : null}
       </SafeAreaView>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
@@ -187,51 +204,52 @@ export default function ActivityScreen() {
           <View style={styles.summaryGroup}>
             <View style={styles.summaryCol}>
               <ThemedText type="small" themeColor="textSecondary">
-                Income
+                {t.common.income}
               </ThemedText>
-              <Money value={income} themeColor="income" type="smallBold" />
+              <Money value={income} showPlus themeColor="income" type="smallBold" />
             </View>
             <View style={styles.summaryCol}>
               <ThemedText type="small" themeColor="textSecondary">
-                Expense
+                {t.common.expense}
               </ThemedText>
-              <Money value={spent} themeColor="expense" type="smallBold" />
+              <Money value={-spent} themeColor="expense" type="smallBold" />
             </View>
           </View>
           <Pressable
             onPress={() => router.push('/reports')}
-            hitSlop={8}
+            accessibilityLabel={t.activity.reports}
+            hitSlop={14}
             style={[styles.insights, { backgroundColor: theme.backgroundElement }]}>
             <MaterialCommunityIcons name="chart-box-outline" size={22} color={theme.accent} />
           </Pressable>
         </View>
 
-        {rows.length === 0 ? (
+        {!updatedAt ? null : rows.length === 0 ? (
           <EmptyState
             icon="swap-horizontal"
-            title="No transactions"
-            message="Nothing matches. Try another range, filter, or add a transaction."
-            actionLabel="Add transaction"
+            title={t.activity.emptyTitle}
+            message={t.activity.emptyMessage}
+            actionLabel={t.activity.add}
             onAction={() => router.push('/modals/transaction-form')}
           />
         ) : (
           groups.map(([day, items]) => (
             <View key={day} style={styles.group}>
               <ThemedText type="small" themeColor="textSecondary" style={styles.groupLabel}>
-                {dayLabel(day, todayStart)}
+                {dayLabel(day, todayStart, f.lang)}
               </ThemedText>
               <ThemedView type="backgroundElement" style={styles.card}>
-                {items.map((t) => (
+                {items.map((x) => (
                   <TransactionRow
-                    key={t.id}
-                    type={t.type}
-                    amount={t.amount}
-                    category={t.category}
-                    note={t.note}
-                    date={t.date}
-                    subtitle={t.walletName ?? undefined}
-                    hasReceipt={!!t.receipt}
-                    onPress={() => router.push(`/transaction/${t.id}`)}
+                    key={x.id}
+                    type={x.type}
+                    amount={x.amount}
+                    category={x.category}
+                    note={x.note}
+                    date={x.date}
+                    subtitle={x.walletName ?? undefined}
+                    hasReceipt={!!x.receipt}
+                    onPress={() => router.push(`/transaction/${x.id}`)}
                   />
                 ))}
               </ThemedView>
@@ -239,6 +257,12 @@ export default function ActivityScreen() {
           ))
         )}
       </ScrollView>
+
+      {rows.length ? (
+        <Footer inTabs>
+          <Button label={t.activity.add} onPress={() => router.push('/modals/transaction-form')} />
+        </Footer>
+      ) : null}
 
       <PeriodPicker
         visible={pickerOpen}
@@ -255,41 +279,36 @@ export default function ActivityScreen() {
       {/* type + category filter */}
       <Modal visible={filterOpen} transparent animationType="fade" onRequestClose={() => setFilterOpen(false)}>
         <Pressable style={styles.menuBackdrop} onPress={() => setFilterOpen(false)}>
-          <Pressable
-            style={[styles.menu, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
-            onPress={() => {}}>
+          <Pressable style={[styles.menu, { backgroundColor: theme.backgroundElement }]} onPress={() => {}}>
             <ThemedText type="small" themeColor="textSecondary" style={styles.menuTitle}>
-              Type
+              {t.activity.type}
             </ThemedText>
             <View style={styles.segment}>
-              {(['all', 'income', 'expense'] as Filter[]).map((f) => (
+              {(['all', 'income', 'expense'] as Filter[]).map((k) => (
                 <Pressable
-                  key={f}
-                  onPress={() => setFilter(f)}
-                  style={[styles.segmentItem, { backgroundColor: filter === f ? theme.accent : theme.background }]}>
+                  key={k}
+                  onPress={() => setFilter(k)}
+                  style={[styles.segmentItem, { backgroundColor: filter === k ? theme.accent : theme.background }]}>
                   <ThemedText
                     type="small"
-                    style={{ color: filter === f ? theme.onAccent : theme.text, fontWeight: '700' }}>
-                    {TYPE_LABEL[f]}
+                    style={{ color: filter === k ? theme.onAccent : theme.text, fontWeight: '700' }}>
+                    {typeLabel[k]}
                   </ThemedText>
                 </Pressable>
               ))}
             </View>
 
             <ThemedText type="small" themeColor="textSecondary" style={styles.menuTitle}>
-              Category
+              {t.common.category}
             </ThemedText>
-            <View style={styles.catWrap}>
+            <ScrollView style={styles.catScroll} contentContainerStyle={styles.catWrap}>
               <Pressable
                 onPress={() => setCategory(null)}
-                style={[
-                  styles.catChip,
-                  { backgroundColor: category === null ? theme.accent : theme.background, borderColor: theme.border },
-                ]}>
+                style={[styles.catChip, { backgroundColor: category === null ? theme.accent : theme.background }]}>
                 <ThemedText
                   type="small"
                   style={{ color: category === null ? theme.onAccent : theme.text, fontWeight: '600' }}>
-                  All
+                  {t.common.all}
                 </ThemedText>
               </Pressable>
               {ALL_CATEGORIES.map((c) => (
@@ -300,7 +319,6 @@ export default function ActivityScreen() {
                     styles.catChip,
                     {
                       backgroundColor: category === c.key ? theme.accent : theme.background,
-                      borderColor: theme.border,
                     },
                   ]}>
                   <MaterialCommunityIcons
@@ -311,15 +329,15 @@ export default function ActivityScreen() {
                   <ThemedText
                     type="small"
                     style={{ color: category === c.key ? theme.onAccent : theme.text, fontWeight: '600' }}>
-                    {c.label}
+                    {categoryLabel(c.key, f.lang)}
                   </ThemedText>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
 
             <Pressable onPress={() => setFilterOpen(false)} style={[styles.doneBtn, { backgroundColor: theme.accent }]}>
               <ThemedText type="default" style={{ color: theme.onAccent, fontWeight: '700' }}>
-                Done
+                {t.common.done}
               </ThemedText>
             </Pressable>
           </Pressable>
@@ -332,19 +350,20 @@ export default function ActivityScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, gap: Spacing.two },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   search: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
-    height: 40,
-    borderRadius: 20,
+    height: 48,
+    borderRadius: 16,
     paddingHorizontal: Spacing.three,
   },
+  flex: { flex: 1 },
   searchInput: { flex: 1, fontSize: 14, padding: 0 },
-  period: { flexDirection: 'row', alignItems: 'center', gap: 1, paddingHorizontal: Spacing.one },
-  arrow: { width: 36, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  period: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 1, paddingHorizontal: Spacing.one },
+  arrow: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   chipsRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chipsScroll: { flex: 1 },
   chips: { gap: Spacing.two, paddingRight: Spacing.two, alignItems: 'center' },
@@ -353,39 +372,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.one,
     paddingHorizontal: Spacing.three,
-    height: 36,
-    borderRadius: 18,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1.5,
   },
-  filterBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  filterBtn: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   filterDot: { position: 'absolute', top: 7, right: 7, width: 8, height: 8, borderRadius: 4 },
   content: { padding: Spacing.three, paddingBottom: Spacing.six, gap: Spacing.three },
   summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  summaryGroup: { flexDirection: 'row', gap: Spacing.five },
+  summaryGroup: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four },
   summaryCol: { gap: 2 },
-  insights: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  insights: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   group: { gap: Spacing.one },
   groupLabel: { marginLeft: Spacing.one },
-  card: { borderRadius: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
+  card: { borderRadius: Spacing.four, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
   menuBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: Spacing.five },
   menu: {
-    borderRadius: Spacing.three,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Spacing.four,
     padding: Spacing.three,
     gap: Spacing.two,
   },
   menuTitle: { marginTop: Spacing.one },
   segment: { flexDirection: 'row', gap: Spacing.one },
-  segmentItem: { flex: 1, paddingVertical: Spacing.two, borderRadius: 10, alignItems: 'center' },
+  segmentItem: { flex: 1, minHeight: 48, justifyContent: 'center', borderRadius: 16, alignItems: 'center' },
+  catScroll: { maxHeight: 320 },
   catWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
   catChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
     paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 48,
+    borderRadius: 24,
   },
-  doneBtn: { marginTop: Spacing.two, paddingVertical: Spacing.two, borderRadius: 12, alignItems: 'center' },
+  doneBtn: { marginTop: Spacing.two, minHeight: 48, justifyContent: 'center', borderRadius: 16, alignItems: 'center' },
 })

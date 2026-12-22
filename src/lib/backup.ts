@@ -5,6 +5,8 @@ import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
 
 import { exportData, getSetting, setSetting } from '@/db/repo'
+import { strings } from '@/i18n'
+import { loadPreferences } from '@/lib/preferences'
 
 const EXPORT_DIR_KEY = 'export_dir' // remembered SAF folder uri (Android)
 const { StorageAccessFramework: SAF } = FileSystem
@@ -51,7 +53,7 @@ export async function exportBackupFile(): Promise<ExportResult> {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(file.uri, {
       mimeType: 'application/json',
-      dialogTitle: 'Export FinX data',
+      dialogTitle: strings(loadPreferences().lang).settings.export,
       UTI: 'public.json',
     })
   }
