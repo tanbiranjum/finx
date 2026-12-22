@@ -4,7 +4,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { Image } from 'expo-image'
 import { type Href, Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { AppState, Keyboard, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, AppState, Keyboard, ScrollView, StyleSheet, View } from 'react-native'
 import { EnrichedTextInput, type EnrichedTextInputInstance, type OnChangeStateEvent } from 'react-native-enriched-html'
 
 import { useAuth } from '@/auth/auth-context'
@@ -25,7 +25,7 @@ import { useTheme } from '@/hooks/use-theme'
 import type { WalletIconName } from '@/lib/categories'
 import { isEmptyNote, type NoteData, noteData, noteForForm, textToHtml, withoutImages } from '@/lib/note'
 import { addNotePhotos, deleteNotePhotos } from '@/lib/note-photo'
-import { parsePrice } from '@/lib/quick'
+import { parseBazar, parsePrice } from '@/lib/quick'
 import { resolveReceipt } from '@/lib/receipt'
 
 const COLORS: Tint[] = ['red', 'orange', 'green', 'teal', 'blue', 'violet', 'pink']
@@ -70,18 +70,33 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
   const [style, setStyle] = useState<OnChangeStateEvent>()
   const editor = useRef<EnrichedTextInputInstance>(null)
 
+  const [adding, setAdding] = useState(false)
   const note = noteData({ title, html, photos, color, pinned })
   const empty = isEmptyNote(note)
 
   const row = useRef(id)
   const saved = useRef({ json: JSON.stringify(noteData({ ...existing, html: start })), photos: existing?.photos ?? [] })
   const gone = useRef(false)
-  const store = async () => {
-    const json = JSON.stringify(note)
-    if (gone.current || empty || json === saved.current.json) return
-    const removed = saved.current.photos.filter((p) => !photos.includes(p))
-    saved.current = { json, photos }
-    const data = { ...note }
+  const drop = async () => {
+    gone.current = true
+    if (row.current !== null) await deleteRecord(row.current)
+    await deleteNotePhotos([...new Set([...photos, ...saved.current.photos])])
+  }
+  const left = useRef(false)
+  /** `late` are photos that were still being copied when the page was left. */
+  const store = async (late: string[] = []) => {
+    if (gone.current) return deleteNotePhotos(late)
+    const kept = [...photos, ...late]
+    const data = noteData({ title, html, photos: kept, color, pinned })
+    const json = JSON.stringify(data)
+    if (isEmptyNote(data)) {
+      // Everything was erased. Only leaving the page removes the note, not a look at another app.
+      if (left.current && row.current !== null) await drop()
+      return
+    }
+    if (json === saved.current.json) return
+    const removed = saved.current.photos.filter((p) => !kept.includes(p))
+    saved.current = { json, photos: kept }
     if (row.current === null) row.current = await addRecord({ kind: 'note', data })
     else await updateRecord(row.current, { data, date: Date.now() })
     await deleteNotePhotos(removed)
@@ -96,6 +111,7 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
     const sub = AppState.addEventListener('change', (state) => state !== 'active' && latest.current())
     return () => {
       sub.remove()
+      left.current = true
       latest.current()
     }
   }, [])
@@ -137,20 +153,26 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
     await store()
     router.replace(`/modals/${form}&noteId=${row.current}` as Href)
   }
-  const line = noteForForm(note)
-  const quick = `quick=${encodeURIComponent(line)}`
-  const price = encodeURIComponent(JSON.stringify(parsePrice(line)))
+  const { line, plain } = noteForForm(note)
+  const quick = `quick=${encodeURIComponent(line)}${plain ? '&plain=1' : ''}`
+  const price = encodeURIComponent(JSON.stringify(plain ? parseBazar(line) : parsePrice(line)))
 
   const addPhotos = async (from: 'camera' | 'library') => {
-    const added = await addNotePhotos(from)
-    setPhotos((old) => [...old, ...added])
+    setAdding(true)
+    try {
+      const added = await addNotePhotos(from)
+      if (left.current) await latest.current(added)
+      else setPhotos((old) => [...old, ...added])
+    } catch {
+      confirm({ title: t.notes.photoFailed, message: t.notes.photoFailedHint, info: true })
+    } finally {
+      setAdding(false)
+    }
   }
 
   const remove = async () => {
     if (!(await confirm({ title: t.notes.deleteTitle, message: t.notes.deleteMessage }))) return
-    gone.current = true
-    if (row.current !== null) await deleteRecord(row.current)
-    await deleteNotePhotos([...new Set([...photos, ...saved.current.photos])])
+    await drop()
     router.back()
   }
 
@@ -202,6 +224,7 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
         style={color && { backgroundColor: `${theme[color]}1F` }}
         contentContainerStyle={styles.page}
         keyboardShouldPersistTaps="handled">
+        {adding ? <ActivityIndicator color={theme.accent} /> : null}
         {photos.length ? (
           <View style={styles.photos}>
             {photos.map((path) => (
@@ -221,7 +244,11 @@ function Form({ id, existing }: { id: number | null; existing?: NoteData }) {
                   />
                 </Press>
                 <Press
-                  onPress={() => setPhotos(photos.filter((p) => p !== path))}
+                  onPress={() => {
+                    setPhotos(photos.filter((p) => p !== path))
+                    // A saved one goes when the note is saved without it.
+                    if (!saved.current.photos.includes(path)) deleteNotePhotos([path])
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={t.notes.removePhoto}
                   hitSlop={8}

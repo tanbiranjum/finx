@@ -28,13 +28,13 @@ export default function TransferForm() {
   const f = useFormat()
   const router = useRouter()
   const confirm = useConfirm()
-  const params = useLocalSearchParams<{ fromWalletId?: string; quick?: string; noteId?: string }>()
+  const params = useLocalSearchParams<{ fromWalletId?: string; quick?: string; plain?: string; noteId?: string }>()
   const { data: walletRows, updatedAt } = useLiveQuery(db.select().from(wallets))
   const list = walletRows ?? []
 
   const [fromId, setFromId] = useState<number | null>(params.fromWalletId ? Number(params.fromWalletId) : null)
   const [toId, setToId] = useState<number | null>(null)
-  const [quick] = useState(() => (params.quick ? parseQuick(params.quick) : null))
+  const [quick] = useState(() => (params.quick ? parseQuick(params.quick, params.plain === '1') : null))
   const [amount, setAmount] = useState(quick?.amount ? f.digits(quick.amount / 100) : '')
   const [fee, setFee] = useState('')
   const [note, setNote] = useState(quick?.note ?? '')

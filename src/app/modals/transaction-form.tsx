@@ -36,6 +36,7 @@ export default function TransactionForm() {
     walletId?: string
     id?: string
     quick?: string
+    plain?: string
     type?: Type
     noteId?: string
   }>()
@@ -54,7 +55,7 @@ export default function TransactionForm() {
   const existing = editId !== null ? editRows?.[0] : undefined
 
   // A line typed on Home, such as "tea 20", fills in the form.
-  const [quick] = useState(() => (params.quick ? parseQuick(params.quick) : null))
+  const [quick] = useState(() => (params.quick ? parseQuick(params.quick, params.plain === '1') : null))
   const [type, setType] = useState<Type>(params.type ?? quick?.type ?? 'expense')
   const [amount, setAmount] = useState(quick?.amount ? f.digits(quick.amount / 100) : '')
   const [walletId, setWalletId] = useState<number | null>(params.walletId ? Number(params.walletId) : null)

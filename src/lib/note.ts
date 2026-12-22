@@ -1,4 +1,5 @@
 import type { Tint } from '@/constants/theme'
+import { hasMoneyWord } from '@/lib/quick'
 
 /** What a `records` row of kind `note` holds. A quick note has only `text`. */
 export type NoteData = {
@@ -66,7 +67,11 @@ export const withoutImages = (html: string) => html.replace(/<img\b(?:"[^"]*"|[^
 
 /** What to store. Only fields that say something are kept, so a plain note stays a quick note. */
 export function noteData(input: Omit<NoteData, 'text' | 'html'> & { html: string }): NoteData {
+  // The editor drops empty lines at the end when it opens a note, and puts a line break after each tag.
+  // Neither may count as a change.
   const html = withoutImages(input.html)
+    .replace(/>\s*\n\s*/g, '>')
+    .replace(/(?:<br\s*\/?>\s*)+(?=<\/html>\s*$)/i, '')
   const title = input.title?.trim()
   return {
     text: noteLines(html)
@@ -87,9 +92,13 @@ export const isEmptyNote = (n: NoteData) => !n.text && !n.title && !n.photos?.le
 /** Only words, nothing added to it. It goes away once it is in the accounts, any other note stays. */
 export const isQuickNote = (n: NoteData) => Object.keys(n).every((key) => key === 'text')
 
-/** What goes to a form: all of a quick note, or one line of a longer one. There "milk 2 l" is no price, so a line needs a money word. */
-export function noteForForm(n: NoteData): string {
-  if (isQuickNote(n)) return n.text
+/**
+ * What goes to a form: all of a quick note, or one line of a longer one. There a number can be a date or
+ * "milk 2 l", so it is money only on a line that says so. Otherwise `plain` tells the form to leave the amount empty.
+ */
+export function noteForForm(n: NoteData): { line: string; plain: boolean } {
+  if (isQuickNote(n)) return { line: n.text, plain: false }
   const lines = [n.title ?? '', ...n.text.split('\n')].filter((l) => l.trim())
-  return lines.find((l) => /[\d০-৯]/.test(l) && /৳|টাকা|\b(tk|taka)\b/i.test(l)) ?? lines[0] ?? ''
+  const priced = lines.find((l) => /[\d০-৯]/.test(l) && hasMoneyWord(l))
+  return { line: priced ?? lines[0] ?? '', plain: !priced }
 }

@@ -28,7 +28,7 @@ export default function DebtForm() {
   const t = useT()
   const f = useFormat()
   const router = useRouter()
-  const params = useLocalSearchParams<{ personId?: string; quick?: string; noteId?: string }>()
+  const params = useLocalSearchParams<{ personId?: string; quick?: string; plain?: string; noteId?: string }>()
   const { data: personRows, updatedAt } = useLiveQuery(db.select().from(persons))
   const { data: walletRows } = useLiveQuery(db.select().from(wallets))
   const people = personRows ?? []
@@ -36,7 +36,7 @@ export default function DebtForm() {
 
   const [type, setType] = useState<Type>('lend')
   // A quick note, such as "Rahim 500", fills in the form.
-  const [quick] = useState(() => (params.quick ? parseQuick(params.quick) : null))
+  const [quick] = useState(() => (params.quick ? parseQuick(params.quick, params.plain === '1') : null))
   const [amount, setAmount] = useState(quick?.amount ? f.digits(quick.amount / 100) : '')
   const [personId, setPersonId] = useState<number | null>(params.personId ? Number(params.personId) : null)
   const [walletId, setWalletId] = useState<number | null>(null)

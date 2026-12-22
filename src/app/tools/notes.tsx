@@ -28,9 +28,9 @@ export default function NotesScreen() {
   const [search, setSearch] = useState('')
   const { rows, ready } = useRecords<NoteData>('note')
 
-  const find = search.trim().toLowerCase()
+  const find = search.trim().normalize('NFC').toLowerCase()
   const notes = rows
-    .filter((r) => `${r.data.title ?? ''}\n${r.data.text}`.toLowerCase().includes(find))
+    .filter((r) => `${r.data.title ?? ''}\n${r.data.text}`.normalize('NFC').toLowerCase().includes(find))
     .map((r) => {
       const lines = r.data.html ? noteLines(r.data.html) : r.data.text.split('\n').map((text) => ({ text }))
       return { ...r, lines: lines.filter((l) => l.text.trim()) }

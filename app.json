@@ -20,6 +20,10 @@
         "android.permission.USE_FINGERPRINT",
         "android.permission.RECEIVE_SMS"
       ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_CONTACTS"
+      ],
       "package": "com.tanbiranjum.finx"
     },
     "web": {

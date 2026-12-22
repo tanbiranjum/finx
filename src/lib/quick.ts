@@ -127,9 +127,13 @@ export function searchedAmount(query: string): string | null {
  * Read a line such as "cha 20" or "চা ২০". The number next to "tk" is the amount,
  * otherwise the last number is, so "2 cha 40" is 40 taka.
  */
-export function parseQuick(input: string): Quick {
+/** A money sign or word next to a number. "500tk" and "500/-" count, "catkin 5" does not. */
+export const hasMoneyWord = (text: string) => /৳|টাকা|\d\/[-=]|(?:^|[^a-z])(?:tk|taka)(?![a-z])/i.test(asciiDigits(text))
+
+/** With `plain`, a number is not money: the words are kept and the amount stays empty. */
+export function parseQuick(input: string, plain = false): Quick {
   const numbers = amountsIn(asciiDigits(input))
-  const m = numbers.find((n) => n.money) ?? numbers.at(-1)
+  const m = plain ? undefined : (numbers.find((n) => n.money) ?? numbers.at(-1))
   // Cut from the original, so other digits keep the script the person typed.
   const rest = m ? `${input.slice(0, m.start)} ${input.slice(m.end)}` : input
   const note = rest.replace(/\s+/g, ' ').trim()
@@ -163,7 +167,7 @@ export function parsePrice(input: string): { name: string; amount: number; qty?:
  */
 export function parseBazar(line: string): { name: string; amount: number; qty?: number; unit?: string } {
   const { name, amount, qty, unit } = parsePrice(line)
-  const priced = /৳|টাকা|\b(tk|taka)\b/i.test(line) || (unit && /\d$/.test(asciiDigits(line.trim())))
+  const priced = hasMoneyWord(line) || (unit && /\d$/.test(asciiDigits(line.trim())))
   if (!name || (amount && !priced)) return { name: line.trim(), amount: 0 }
   return { name, amount, ...(qty && unit && { qty: Number(asciiDigits(qty).replace(',', '.')), unit }) }
 }
