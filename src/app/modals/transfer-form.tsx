@@ -60,8 +60,7 @@ export default function TransferForm() {
       await confirm({
         title: t.transfer.failed,
         message: t.transfer.failedMessage,
-        confirmLabel: t.common.ok,
-        destructive: false,
+        info: true,
       })
     }
   }

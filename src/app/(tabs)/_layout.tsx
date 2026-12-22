@@ -2,12 +2,14 @@ import { Tabs } from 'expo-router'
 
 import { useReducedMotion } from 'react-native-reanimated'
 
+import { AmmaHome } from '@/components/amma-home'
 import { TabBar } from '@/components/tab-bar'
-import { useT } from '@/hooks/use-preferences'
+import { usePreferences, useT } from '@/hooks/use-preferences'
 
 export default function TabsLayout() {
   const t = useT()
   const reduceMotion = useReducedMotion()
+  if (usePreferences().simple) return <AmmaHome />
   return (
     <Tabs
       screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'shift' }}

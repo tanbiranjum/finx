@@ -36,6 +36,7 @@ export const INCOME_CATEGORIES: Category[] = [
   { key: 'bonus', icon: 'cash-plus' },
   { key: 'investment', icon: 'chart-line' },
   { key: 'interest', icon: 'bank' },
+  { key: 'remittance', icon: 'airplane-landing' },
   { key: 'rental', icon: 'home-city' },
   { key: 'refund', icon: 'cash-refund' },
   { key: 'gift', icon: 'gift' },

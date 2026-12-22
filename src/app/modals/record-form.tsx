@@ -5,16 +5,19 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useConfirm } from '@/components/confirm-dialog'
+import { LastPrice } from '@/components/last-price'
 import { DateField } from '@/components/ui/date-field'
 import { Chips, DeleteLink, Field, Hint, Label, MoneyField, Page } from '@/components/ui/kit'
+import { MonthPicker } from '@/components/ui/month-picker'
 import { db } from '@/db/client'
-import { addRecord, deleteRecord, updateRecord, updateTransaction } from '@/db/repo'
+import { addRecord, deleteRecord, renameMember, updateRecord, updateTransaction } from '@/db/repo'
 import { records, type ToolRecord, wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
+import { monthRange } from '@/lib/budget'
 import { dayStart } from '@/lib/date-range'
 import { asciiDigits, parseMoney } from '@/lib/format'
 import { type FormKind, type FormSpec, RECORD_FORMS } from '@/lib/record-forms'
-import { namesIn } from '@/lib/split'
+import { changedName, namesIn } from '@/lib/split'
 
 type Params = {
   kind: FormKind
@@ -22,8 +25,10 @@ type Params = {
   parentId?: string
   amount?: string
   note?: string
-  members?: string
+  /** JSON with starting values, by field. */
+  preset?: string
   max?: string
+  min?: string
 }
 
 function categoryOf(entry: NonNullable<FormSpec['entry']>, data: Record<string, unknown>): string {
@@ -76,13 +81,16 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
   // Text fields hold what was typed. Dates hold milliseconds, choices hold their value.
   const [values, setValues] = useState<Record<string, string | number | null>>(() => {
     const start: Record<string, string | number | null> = {}
+    const preset = { amount: params.amount, ...JSON.parse(params.preset ?? '{}') }
     for (const { key, type, options: choices } of spec.fields) {
-      const saved = key === 'amount' ? existing?.amount : key === 'date' ? existing?.date : existing?.data[key]
-      if (type === 'money') start[key] = typedMoney(Number(saved ?? (key === 'amount' ? (params.amount ?? 0) : 0)))
-      else if (type === 'number') start[key] = saved == null ? '' : f.digits(String(saved))
+      const saved =
+        key === 'amount' ? existing?.amount : key === 'date' ? existing?.date : (existing?.data[key] ?? preset[key])
+      if (type === 'money') start[key] = typedMoney(Number(saved ?? preset[key] ?? 0))
+      else if (type === 'number' || type === 'decimal') start[key] = saved ? f.digits(String(saved)) : ''
+      else if (type === 'month') start[key] = Number(saved ?? monthRange(Date.now()).start)
       else if (type === 'date') start[key] = existing ? ((saved as number) ?? null) : new Date().setHours(0, 0, 0, 0)
       else if (type === 'choice') start[key] = (saved as string) ?? choices?.[0] ?? null
-      else start[key] = (saved as string) ?? (key === 'members' ? (params.members ?? '') : '')
+      else start[key] = (saved as string) ?? ''
     }
     return start
   })
@@ -95,6 +103,7 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
     const v = values[key]
     if (type === 'money') return parseMoney(String(v ?? ''))
     if (type === 'number') return Number.parseInt(asciiDigits(String(v ?? '')), 10) || 0
+    if (type === 'decimal') return Number.parseFloat(asciiDigits(String(v ?? ''))) || 0
     if (type === 'member') return v || members[0]
     return typeof v === 'string' ? v.trim() : v
   }
@@ -102,8 +111,16 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
   const limited = (type: string) => type === (spec.fields.some((x) => x.type === 'number') ? 'number' : 'money')
   const max = params.max ? Number(params.max) : null
   const tooMany = max !== null && spec.fields.some((x) => limited(x.type) && Number(read(x.key, x.type)) > max)
+  const some = (keys?: string[]) =>
+    !keys || keys.some((key) => spec.fields.some((x) => x.key === key && read(key, x.type)))
+  const min = Number(params.min ?? 0)
+  const tooLittle = min > 0 && Number(read('amount', 'money')) < min
   const complete =
-    !tooMany && spec.fields.every(({ key, type, optional }) => optional || type === 'wallet' || read(key, type))
+    !tooMany &&
+    !tooLittle &&
+    some(spec.oneOf) &&
+    some(spec.sum) &&
+    spec.fields.every(({ key, type, optional }) => optional || type === 'wallet' || read(key, type))
 
   const save = async () => {
     setSaving(true)
@@ -117,13 +134,28 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
       else if (key === 'date') date = withTime(value as number, existing?.date)
       else data[key] = value
     }
+    if (spec.sum) amount = spec.sum.reduce((s, key) => s + Number(data[key] ?? 0), 0)
     if (existing) {
       if (existing.transactionId) {
         const by = spec.entry?.categoryBy
         const moved = spec.entry && by && data[by.key] !== existing.data[by.key]
         const category = moved ? categoryOf(spec.entry as NonNullable<FormSpec['entry']>, data) : undefined
-        await updateTransaction(existing.transactionId, { amount, date, ...(category && { category }) })
+        const note = data.what !== existing.data.what && { note: String(data.what ?? '') }
+        await updateTransaction(existing.transactionId, { amount, date, ...(category && { category }), ...note })
       }
+      const renamed =
+        params.kind === 'mess' && changedName(namesIn(String(existing.data.members)), namesIn(String(data.members)))
+      if (
+        renamed &&
+        (await confirm({
+          title: t.mess.same(renamed.from, renamed.to),
+          message: t.mess.sameMessage(renamed.from, renamed.to),
+          confirmLabel: t.mess.sameYes,
+          cancelLabel: t.mess.sameNo,
+          destructive: false,
+        }))
+      )
+        await renameMember(existing.id, renamed.from, renamed.to)
       await updateRecord(existing.id, { amount, date, data })
     } else {
       const wantsEntry = spec.entry && spec.fields.some((x) => x.type === 'wallet')
@@ -149,7 +181,13 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
 
   const remove = async () => {
     if (!existing) return
-    const message = existing.transactionId ? t.forms.deleteMoney : t.forms.deleteOnly
+    const message = existing.transactionId
+      ? spec.entry?.type === 'income'
+        ? t.forms.deleteIncome
+        : t.forms.deleteMoney
+      : spec.page
+        ? t.forms.deletePage
+        : t.forms.deleteOnly
     if (!(await confirm({ title: t.forms.deleteTitle, message }))) return
     await deleteRecord(existing.id)
     // The page of the deleted record is right below this form, so leave both.
@@ -176,6 +214,13 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
               optional={optional}
               onChange={(v) => set(key, v)}
             />
+          )
+        if (type === 'month')
+          return (
+            <View key={key}>
+              <Label>{label}</Label>
+              <MonthPicker value={values[key] as number} onChange={(v) => set(key, v)} />
+            </View>
           )
         if (type === 'choice' || type === 'member')
           return (
@@ -207,20 +252,26 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
             </View>
           )
         return (
-          <Field
-            key={key}
-            label={label}
-            value={text}
-            onChangeText={(v) => set(key, v)}
-            autoFocus={focus}
-            keyboardType={type === 'number' ? 'number-pad' : 'default'}
-          />
+          <View key={key} style={{ gap: 8 }}>
+            <Field
+              label={label}
+              value={text}
+              onChangeText={(v) => set(key, v)}
+              autoFocus={focus}
+              keyboardType={type === 'number' ? 'number-pad' : type === 'decimal' ? 'decimal-pad' : 'default'}
+            />
+            {params.kind === 'price' && key === 'name' ? <LastPrice name={text} skip={existing?.id} /> : null}
+          </View>
         )
       })}
+      {spec.sum ? (
+        <Hint>{t.forms.sum(f.money(spec.sum.reduce((s, key) => s + Number(read(key, 'money')), 0)))}</Hint>
+      ) : null}
       {tooMany && max !== null ? (
         <Hint tone="expense">{t.forms.max(params.kind === 'jar_out' ? f.money(max) : f.digits(max))}</Hint>
       ) : null}
-      {existing ? <DeleteLink label={t.forms.deleteTitle} onPress={remove} /> : null}
+      {min > 0 ? <Hint tone={tooLittle ? 'expense' : undefined}>{t.forms.min(f.money(min))}</Hint> : null}
+      {existing && !min ? <DeleteLink label={t.forms.deleteTitle} onPress={remove} /> : null}
     </Page>
   )
 }

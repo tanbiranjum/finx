@@ -270,10 +270,6 @@ export async function updateRecord(
   await db.update(records).set(input).where(eq(records.id, id))
 }
 
-/**
- * Delete a record. Its own entry is undone. The rows inside it go too, but their
- * entries stay: that money was really spent, only the tracking ends.
- */
 /** Add to or take from the meals one person ate on a day. Reads and writes in one step, so fast taps all count. */
 export async function changeMeals(monthId: number, member: string, day: number, by: number) {
   db.transaction((tx) => {
@@ -293,11 +289,28 @@ export async function changeMeals(monthId: number, member: string, day: number, 
   })
 }
 
+/** Give the meals and costs of one person in a mess month to a new name. */
+export async function renameMember(monthId: number, from: string, to: string) {
+  db.transaction((tx) => {
+    for (const row of tx.select().from(records).where(eq(records.parentId, monthId)).all())
+      if (row.data.member === from)
+        tx.update(records)
+          .set({ data: { ...row.data, member: to } })
+          .where(eq(records.id, row.id))
+          .run()
+  })
+}
+
+/**
+ * Delete a record. Its own entry is undone. The rows inside it go too, but their
+ * entries stay: that money was really spent, only the tracking ends.
+ */
 export async function deleteRecord(id: number) {
   db.transaction((tx) => {
     const row = tx.select().from(records).where(eq(records.id, id)).get()
     if (!row) return
     tx.delete(records).where(eq(records.id, id)).run()
+    for (const transfer of (row.data.transfers as number[] | undefined) ?? []) removeTransfer(tx, transfer)
     if (row.transactionId) removeTransaction(tx, row.transactionId)
   })
 }
@@ -398,19 +411,73 @@ export async function createTransfer(input: {
 
 /** Undo a transfer: move the money and its fee back and remove the record. */
 export async function deleteTransfer(id: number) {
-  await db.transaction((tx) => {
-    const row = tx.select().from(transfers).where(eq(transfers.id, id)).get()
-    if (!row) return
-    tx.update(wallets)
-      .set({ balance: sql`${wallets.balance} + ${row.amount}` })
-      .where(eq(wallets.id, row.fromWalletId))
+  await db.transaction((tx) => removeTransfer(tx, id))
+}
+
+function removeTransfer(tx: Tx, id: number) {
+  const row = tx.select().from(transfers).where(eq(transfers.id, id)).get()
+  if (!row) return
+  tx.update(wallets)
+    .set({ balance: sql`${wallets.balance} + ${row.amount}` })
+    .where(eq(wallets.id, row.fromWalletId))
+    .run()
+  tx.update(wallets)
+    .set({ balance: sql`${wallets.balance} - ${row.amount}` })
+    .where(eq(wallets.id, row.toWalletId))
+    .run()
+  tx.delete(transfers).where(eq(transfers.id, id)).run()
+  if (row.feeTransactionId) removeTransaction(tx, row.feeTransactionId)
+}
+
+/**
+ * Split money from abroad: transfers to the wallets of the plan, and the income itself
+ * when it is not in FinX yet. Kept as one `remit` record, and `deleteRecord` undoes it all.
+ */
+export async function splitRemittance(input: {
+  walletId: number
+  amount: number
+  /** The income entry, when it is already there. */
+  arrivedId?: number
+  parts: Record<string, number>
+  moves: { toWalletId: number; amount: number; note: string }[]
+}) {
+  const { walletId, amount, arrivedId, parts, moves } = input
+  db.transaction((tx) => {
+    const transactionId =
+      arrivedId === undefined ? postTransaction(tx, { walletId, type: 'income', amount, category: 'remittance' }) : null
+    const ids = moves.map((m) => {
+      const { id } = tx
+        .insert(transfers)
+        .values({
+          fromWalletId: walletId,
+          toWalletId: m.toWalletId,
+          amount: m.amount,
+          note: m.note,
+          date: now(),
+          createdAt: now(),
+        })
+        .returning({ id: transfers.id })
+        .get()
+      tx.update(wallets)
+        .set({ balance: sql`${wallets.balance} - ${m.amount}` })
+        .where(eq(wallets.id, walletId))
+        .run()
+      tx.update(wallets)
+        .set({ balance: sql`${wallets.balance} + ${m.amount}` })
+        .where(eq(wallets.id, m.toWalletId))
+        .run()
+      return id
+    })
+    tx.insert(records)
+      .values({
+        kind: 'remit',
+        transactionId,
+        amount,
+        date: now(),
+        data: { from: arrivedId ?? transactionId, parts, transfers: ids },
+        createdAt: now(),
+      })
       .run()
-    tx.update(wallets)
-      .set({ balance: sql`${wallets.balance} - ${row.amount}` })
-      .where(eq(wallets.id, row.toWalletId))
-      .run()
-    tx.delete(transfers).where(eq(transfers.id, id)).run()
-    if (row.feeTransactionId) removeTransaction(tx, row.feeTransactionId)
   })
 }
 

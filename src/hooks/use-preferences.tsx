@@ -17,8 +17,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [initial] = useState(loadPreferences)
   const { data, updatedAt } = useLiveQuery(db.select().from(settings))
   const next = updatedAt ? parsePreferences(data) : initial
-  const { look, mode, lang, hideAmounts, currency } = next
-  const value = useMemo(() => ({ look, mode, lang, hideAmounts, currency }), [look, mode, lang, hideAmounts, currency])
+  const { look, mode, lang, hideAmounts, simple, currency } = next
+  const value = useMemo(
+    () => ({ look, mode, lang, hideAmounts, simple, currency }),
+    [look, mode, lang, hideAmounts, simple, currency],
+  )
 
   // Native parts (status bar, keyboard, system dialogs) follow the chosen mode too.
   useEffect(() => {

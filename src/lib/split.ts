@@ -31,6 +31,14 @@ export function namesIn(text: string): string[] {
   ]
 }
 
+/** The one name that was changed in a list, or null. It can be a fixed spelling or a new person, so ask. */
+export function changedName(before: string[], after: string[]): { from: string; to: string } | null {
+  if (before.length !== after.length) return null
+  const gone = before.filter((n) => !after.includes(n))
+  const fresh = after.filter((n) => !before.includes(n))
+  return gone.length === 1 && fresh.length === 1 ? { from: gone[0], to: fresh[0] } : null
+}
+
 /**
  * A mess month. Bazar is shared by meals eaten, bills such as gas or the cook are
  * shared equally. `balance` is what a person gets back, or still gives when below zero.

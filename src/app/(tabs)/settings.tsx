@@ -128,8 +128,7 @@ export default function SettingsScreen() {
       await confirm({
         title: t.fakeSms.denied,
         message: t.fakeSms.deniedMessage,
-        confirmLabel: t.common.ok,
-        destructive: false,
+        info: true,
       })
       return
     }

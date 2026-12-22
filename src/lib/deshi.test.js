@@ -5,8 +5,9 @@ mock.module('react-native', () => ({ Platform: { select: (o) => o.default ?? o.w
 const { banglaYear, khataSeason, mobileNumber, nextDue, reminderText } = await import('./khata')
 const { learnFormat, numbersIn, parseWithFormat } = await import('./sms-format')
 const { senderId, taughtSender } = await import('./banks')
-const { messTotals, namesIn, splitAmount, zakatDue } = await import('./split')
+const { changedName, messTotals, namesIn, splitAmount, zakatDue } = await import('./split')
 const { monthStory } = await import('./story')
+const { goldValue, jarState, priceItems, REMIT_PLAN, remitAmounts } = await import('./home')
 const { RECORD_FORMS } = await import('./record-forms')
 const { en } = await import('../i18n/en')
 
@@ -105,6 +106,22 @@ describe('taught SMS', () => {
     const bangla = learn('আপনার হিসাবে টাকা 500 জমা হয়েছে')
     expect(parseWithFormat(bangla, 'আপনার হিসাবে টাকা 500 জমা হয়নি')).toBeNull()
   })
+  test('to and from, in and out, blocked; and names that only look like signal words', () => {
+    const learn = (text) =>
+      learnFormat(text, { sender: 'X', type: 'income', amount: numbersIn(text)[0].index, balance: null })
+    for (const [taught, next] of [
+      ['Tk 500 transferred to your account 1234', 'Tk 700 transferred from your account 1234'],
+      ['Tk 500 Cash In at agent 1234', 'Tk 700 Cash Out at agent 1234'],
+      ['Your account has been Cr. by BDT 500 today', 'Your account has been Dr. by BDT 700 today'],
+      ['Payment of Tk 500 to DESCO was done', 'Payment of Tk 500 to DESCO was blocked'],
+      ['আপনার হিসাবে 500 টাকা জমা হয়েছে', 'আপনার হিসাবে 500 টাকা জমা হয় নাই'],
+    ]) {
+      expect(parseWithFormat(learn(taught), taught.replace('500', '900')).amount).toBe(90000)
+      expect(parseWithFormat(learn(taught), next), next).toBeNull()
+    }
+    const sent = learn('Money sent. Amount: Tk 500 to Rahim')
+    expect(parseWithFormat(sent, 'Money sent. Amount: Tk 80 to Billal').amount).toBe(8000)
+  })
   test('amounts written in other ways can be tapped, dates and codes not', () => {
     const offered = (text) => numbersIn(text).map((n) => n.text)
     expect(offered('Paid Tk 500/- Balance:600.00 Amt:1,500.00 and 700Tk')).toEqual(['500', '600.00', '1,500.00', '700'])
@@ -172,9 +189,50 @@ test('month story', () => {
     e({ type: 'income', amount: 1000 }),
   ]
   const s = monthStory(month, [e({ amount: 1000 })], at(1, 0), at(6, 0))
-  expect(s).toMatchObject({ income: 1000, spent: 800, change: -20, quietDays: 3, count: 4 })
+  expect(s).toMatchObject({ income: 1000, spent: 800, change: -20, quietDays: 3, count: 4, spendCount: 3 })
+  expect(monthStory([e({ date: at(20) })], [], at(1, 0), at(6, 0)).quietDays).toBe(5)
   expect(s.top).toEqual({ category: 'rent', amount: 600, percent: 75 })
   expect(monthStory([], [], at(1, 0), at(2, 0))).toMatchObject({ spent: 0, change: null, top: null, biggest: null })
+})
+
+test('bazar prices: newest first, by unit, whatever the letter case', () => {
+  const row = (id, name, unit, qty, amount, date) => ({ id, amount, date, data: { name, unit, qty } })
+  const items = priceItems([
+    row(1, 'Rice', 'kg', 5, 50000, 1),
+    row(2, 'rice ', 'kg', 2, 22000, 9),
+    row(3, 'Egg', 'hali', 1, 4800, 5),
+    row(4, 'Egg', 'piece', 10, 12500, 5),
+  ])
+  expect(items.map((x) => [x.key, x.last, x.before])).toEqual([
+    ['rice|kg', 11000, 10000],
+    ['egg|piece', 1250, null],
+    ['egg|hali', 4800, null],
+  ])
+})
+
+test('clay bank: broken only after it was full once', () => {
+  const moves = (...list) => list.map((amount, date) => ({ amount, date }))
+  expect(jarState(1000, moves(500, -500, 500, -500))).toMatchObject({ saved: 0, broken: false })
+  expect(jarState(1000, moves(500, 600))).toMatchObject({ full: true, broken: false, percent: 110 })
+  expect(jarState(1000, moves(500, 600, -1100))).toMatchObject({ full: false, broken: true, percent: 0 })
+})
+
+test('one changed name can be a new spelling', () => {
+  expect(changedName(['A', 'B'], ['A', 'C'])).toEqual({ from: 'B', to: 'C' })
+  for (const after of [['A'], ['A', 'B', 'C'], ['C', 'D'], ['B', 'A']])
+    expect(changedName(['A', 'B'], after)).toBeNull()
+})
+
+test('gold: 16 ana make a bhori', () => {
+  expect([goldValue(1, 8, 20000000), goldValue(0, 16, 20000000), goldValue(2.5, 0, 100)]).toEqual([
+    30000000, 20000000, 250,
+  ])
+})
+
+test('money from abroad is split to the last poisha', () => {
+  const parts = remitAmounts(1000001, REMIT_PLAN)
+  expect(Object.values(parts).reduce((s, p) => s + p, 0)).toBe(1000001)
+  expect(parts.family).toBe(500001)
 })
 
 test('every form field and option has a label', () => {

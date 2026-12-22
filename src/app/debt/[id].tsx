@@ -63,8 +63,7 @@ export default function DebtDetail() {
         await confirm({
           title: t.debt.cannotDelete,
           message: debt?.carriedTo ? t.debt.cannotDeleteCarried : t.debt.cannotDeleteMessage,
-          confirmLabel: t.common.ok,
-          destructive: false,
+          info: true,
         })
     }
   }

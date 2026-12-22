@@ -41,6 +41,7 @@ const WORDS: [Type, string, string][] = [
   ['income', 'bonus', 'bonus বোনাস'],
   ['income', 'freelance', 'freelance ফ্রিল্যান্স'],
   ['income', 'refund', 'refund রিফান্ড'],
+  ['income', 'remittance', 'remittance bidesh রেমিট্যান্স বিদেশ প্রবাসী'],
   ['income', 'pension', 'pension পেনশন'],
   ['income', 'other', 'received got pelam peyechi income পেলাম পেয়েছি আয়'],
 ]

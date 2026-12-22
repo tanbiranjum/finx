@@ -463,4 +463,43 @@ test('meals: fast taps all count, and zero leaves nothing behind', async () => {
   await repo.changeMeals(month, 'B', 1000, -0.5)
   await repo.changeMeals(month, 'B', 1000, -0.5)
   expect(meals()).toEqual([{ member: 'A', count: 1.5 }])
+  await repo.renameMember(month, 'A', 'Rafi')
+  expect(meals()).toEqual([{ member: 'Rafi', count: 1.5 }])
+})
+
+describe('1.8 money from abroad', () => {
+  const total = () => rows('wallets').map((w) => w.balance)
+  const parts = { family: 500, house: 200, savings: 200, loan: 100 }
+  test('adds the income, moves the parts, and undoes both', async () => {
+    const [a, b] = rows('wallets').map((w) => w.id)
+    const before = total()
+    await repo.splitRemittance({ walletId: a, amount: 1000, parts, moves: [{ toWalletId: b, amount: 200, note: 'x' }] })
+    expect(
+      total()
+        .map((n, i) => n - before[i])
+        .slice(0, 2),
+    ).toEqual([800, 200])
+    await repo.deleteRecord(rows('records').find((r) => r.kind === 'remit').id)
+    expect(total()).toEqual(before)
+  })
+  test('money that is already there is not added again', async () => {
+    const [a, b] = rows('wallets').map((w) => w.id)
+    const arrivedId = await repo.addTransaction({ walletId: a, type: 'income', amount: 1000 })
+    const before = total()
+    await repo.splitRemittance({
+      walletId: a,
+      amount: 1000,
+      arrivedId,
+      parts,
+      moves: [{ toWalletId: b, amount: 200, note: 'x' }],
+    })
+    expect(
+      total()
+        .map((n, i) => n - before[i])
+        .slice(0, 2),
+    ).toEqual([-200, 200])
+    await repo.deleteRecord(rows('records').find((r) => r.kind === 'remit').id)
+    expect(total()).toEqual(before)
+    expect(rows('transactions').some((x) => x.id === arrivedId)).toBe(true)
+  })
 })

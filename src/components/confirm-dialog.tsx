@@ -12,6 +12,8 @@ type ConfirmOptions = {
   confirmLabel?: string
   cancelLabel?: string
   destructive?: boolean
+  /** Only a message, with one OK button. */
+  info?: boolean
 }
 
 type ConfirmFn = (opts: ConfirmOptions) => Promise<boolean>
@@ -37,7 +39,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     setOpts(null)
   }
 
-  const destructive = opts?.destructive ?? true
+  const destructive = opts?.destructive ?? !opts?.info
 
   return (
     <ConfirmContext.Provider value={confirm}>
@@ -55,16 +57,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             ) : null}
 
             <View style={styles.actions}>
-              <Pressable
-                onPress={() => close(false)}
-                style={[styles.btn, { backgroundColor: theme.backgroundSelected }]}>
-                <ThemedText style={styles.btnText}>{opts?.cancelLabel ?? t.common.cancel}</ThemedText>
-              </Pressable>
+              {opts?.info ? null : (
+                <Pressable
+                  onPress={() => close(false)}
+                  style={[styles.btn, { backgroundColor: theme.backgroundSelected }]}>
+                  <ThemedText style={styles.btnText}>{opts?.cancelLabel ?? t.common.cancel}</ThemedText>
+                </Pressable>
+              )}
               <Pressable
                 onPress={() => close(true)}
                 style={[styles.btn, { backgroundColor: destructive ? theme.expense : theme.accent }]}>
                 <ThemedText style={[styles.btnText, { color: theme.onAccent }]}>
-                  {opts?.confirmLabel ?? t.common.delete}
+                  {opts?.confirmLabel ?? (opts?.info ? t.common.ok : t.common.delete)}
                 </ThemedText>
               </Pressable>
             </View>

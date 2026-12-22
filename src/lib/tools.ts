@@ -3,23 +3,30 @@ import type { WalletIconName } from '@/lib/categories'
 /** Settings key: the tools shown on Home, as a comma list. */
 export const PINNED_TOOLS_KEY = 'tools'
 
-/** Every tool on the Tools page. Its name and hint are in `t.tools.items[key]`, its screen is `/tools/<key>`. */
+/** Every tool on the Tools page, in its group. Its name and hint are in `t.tools.items[key]`, its screen is `/tools/<key>`. */
 export const TOOLS = [
-  { key: 'budget', icon: 'calendar-check' },
-  { key: 'ahead', icon: 'calendar-end' },
-  { key: 'meter', icon: 'flash' },
-  { key: 'samity', icon: 'piggy-bank' },
-  { key: 'hal', icon: 'book-open-variant' },
-  { key: 'gift', icon: 'gift' },
-  { key: 'jar', icon: 'pot' },
-  { key: 'story', icon: 'image-multiple' },
-  { key: 'mess', icon: 'account-group' },
-  { key: 'eid', icon: 'star-crescent' },
-  { key: 'cow', icon: 'cow' },
-  { key: 'zakat', icon: 'hand-heart' },
-  { key: 'cash', icon: 'cash-multiple' },
-  { key: 'words', icon: 'format-text' },
-  { key: 'teach', icon: 'message-text' },
-] as const satisfies { key: string; icon: WalletIconName }[]
+  { key: 'budget', icon: 'calendar-check', group: 'daily' },
+  { key: 'ahead', icon: 'calendar-end', group: 'daily' },
+  { key: 'price', icon: 'basket', group: 'daily' },
+  { key: 'meter', icon: 'flash', group: 'daily' },
+  { key: 'story', icon: 'image-multiple', group: 'daily' },
+  { key: 'jar', icon: 'pot', group: 'saving' },
+  { key: 'samity', icon: 'piggy-bank', group: 'saving' },
+  { key: 'gold', icon: 'gold', group: 'saving' },
+  { key: 'zakat', icon: 'hand-heart', group: 'saving' },
+  { key: 'mess', icon: 'account-group', group: 'people' },
+  { key: 'hal', icon: 'book-open-variant', group: 'people' },
+  { key: 'gift', icon: 'gift', group: 'people' },
+  { key: 'eid', icon: 'star-crescent', group: 'people' },
+  { key: 'cow', icon: 'cow', group: 'people' },
+  { key: 'rent', icon: 'home-city', group: 'people' },
+  { key: 'abroad', icon: 'airplane-landing', group: 'people' },
+  { key: 'cash', icon: 'cash-multiple', group: 'helpers' },
+  { key: 'words', icon: 'format-text', group: 'helpers' },
+  { key: 'teach', icon: 'message-text', group: 'helpers' },
+  { key: 'amma', icon: 'human-female', group: 'helpers' },
+] as const satisfies { key: string; icon: WalletIconName; group: string }[]
+
+export const TOOL_GROUPS = ['daily', 'saving', 'people', 'helpers'] as const
 
 export type ToolKey = (typeof TOOLS)[number]['key']

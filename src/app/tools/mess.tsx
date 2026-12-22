@@ -64,7 +64,8 @@ export default function MessScreen() {
 
         <DateField label={t.mess.mealsOn} value={day} onChange={setPicked} />
         <Card>
-          {names.map((name) => {
+          {/* Also people taken off the list, or their meals could not be corrected. */}
+          {totals.people.map(({ name }) => {
             const count = mealOf(name)?.data.count ?? 0
             return (
               <Row
@@ -127,7 +128,8 @@ export default function MessScreen() {
         months.length
           ? {
               label: t.mess.newMonth,
-              onPress: () => form(`kind=mess&members=${encodeURIComponent(months[0].data.members)}`),
+              onPress: () =>
+                form(`kind=mess&preset=${encodeURIComponent(JSON.stringify({ members: months[0].data.members }))}`),
             }
           : undefined
       }>

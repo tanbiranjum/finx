@@ -63,7 +63,7 @@ export default function StoryScreen() {
       big: money(story.spent),
       small:
         change === null
-          ? t.story.entries(f.digits(story.count))
+          ? t.story.entries(f.digits(story.spendCount))
           : change === 0
             ? t.story.same
             : change < 0
@@ -106,9 +106,7 @@ export default function StoryScreen() {
     setCard(0)
   }
   const share = () =>
-    shareImage(view).catch(() =>
-      confirm({ title: t.hal.failed, message: t.hal.failedMessage, confirmLabel: t.common.ok, destructive: false }),
-    )
+    shareImage(view).catch(() => confirm({ title: t.hal.failed, message: t.hal.failedMessage, info: true }))
 
   return (
     <Page title={t.tools.items.story.name} action={{ label: t.story.share, onPress: share, disabled: !story.count }}>

@@ -50,11 +50,21 @@ export default function TeachScreen() {
       await confirm({
         title: t.teach.failed,
         message: t.teach.failedMessage,
-        confirmLabel: t.common.ok,
-        destructive: false,
+        info: true,
       })
       return
     }
+    const other = walletRows.find((w) => w.smsSender === id && w.id !== wallet)
+    if (
+      other &&
+      !(await confirm({
+        title: t.teach.move(other.name),
+        message: t.teach.moveMessage,
+        confirmLabel: t.teach.replaceYes,
+        destructive: true,
+      }))
+    )
+      return
     const linked = walletRows.find((w) => w.id === wallet)
     const old = linked?.smsSender
     if (linked && old && old !== id) {
@@ -74,8 +84,7 @@ export default function TeachScreen() {
     await confirm({
       title: t.teach.done,
       message: t.teach.doneMessage(sender.trim()),
-      confirmLabel: t.common.ok,
-      destructive: false,
+      info: true,
     })
   }
 

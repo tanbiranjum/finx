@@ -5,7 +5,7 @@
 export type FieldSpec = {
   /** `amount` and `date` go to their own columns, everything else to `data`. */
   key: string
-  type: 'text' | 'money' | 'number' | 'date' | 'choice' | 'wallet' | 'member'
+  type: 'text' | 'money' | 'number' | 'decimal' | 'date' | 'month' | 'choice' | 'wallet' | 'member'
   optional?: boolean
   /** For `choice`: the values. Their labels are in `t.forms.options`. */
   options?: string[]
@@ -15,6 +15,10 @@ export type FormSpec = {
   fields: FieldSpec[]
   /** The record has its own page, where its form is opened from. */
   page?: boolean
+  /** The amount is the sum of these money fields. */
+  sum?: string[]
+  /** At least one of these must be filled in. */
+  oneOf?: string[]
   /** With a `wallet` field: the entry it adds. The category can depend on a choice. */
   entry?: { type: 'income' | 'expense'; category: string; categoryBy?: { key: string; map: Record<string, string> } }
 }
@@ -64,6 +68,7 @@ export const RECORD_FORMS = {
       { key: 'food', type: 'money', optional: true },
       { key: 'more', type: 'money', optional: true },
     ],
+    oneOf: ['gifts', 'clothes', 'travel', 'food', 'more'],
   },
   eid_spend: {
     fields: [
@@ -85,6 +90,50 @@ export const RECORD_FORMS = {
   },
   cow_cost: {
     fields: [amount, { key: 'what', type: 'choice', options: ['cow', 'feed', 'carry', 'butcher', 'more'] }, date],
+  },
+  price: {
+    fields: [
+      name,
+      { key: 'qty', type: 'decimal' },
+      { key: 'unit', type: 'choice', options: ['kg', 'piece', 'litre', 'hali', 'dozen'] },
+      amount,
+      date,
+    ],
+  },
+  gold: {
+    fields: [
+      name,
+      { key: 'bhori', type: 'decimal', optional: true },
+      { key: 'ana', type: 'decimal', optional: true },
+      { key: 'karat', type: 'choice', options: ['k22', 'k21', 'k18', 'old'] },
+    ],
+    oneOf: ['bhori', 'ana'],
+  },
+  rent: {
+    page: true,
+    fields: [
+      name,
+      { key: 'tenant', type: 'text', optional: true },
+      amount,
+      { key: 'gas', type: 'money', optional: true },
+      { key: 'water', type: 'money', optional: true },
+      { key: 'power', type: 'money', optional: true },
+    ],
+  },
+  rent_paid: {
+    page: true,
+    fields: [
+      { key: 'month', type: 'month' },
+      { key: 'rent', type: 'money', optional: true },
+      { key: 'gas', type: 'money', optional: true },
+      { key: 'water', type: 'money', optional: true },
+      { key: 'power', type: 'money', optional: true },
+      { key: 'more', type: 'money', optional: true },
+      date,
+      wallet,
+    ],
+    sum: ['rent', 'gas', 'water', 'power', 'more'],
+    entry: { type: 'income', category: 'rental' },
   },
 } satisfies Record<string, FormSpec>
 

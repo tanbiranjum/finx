@@ -10,6 +10,8 @@ export type Preferences = {
   mode: Mode
   lang: Lang
   hideAmounts: boolean
+  /** Amma mode: large Bangla text and three buttons. */
+  simple: boolean
   currency: string
 }
 
@@ -19,6 +21,7 @@ export const PREF_KEYS = {
   mode: 'mode',
   lang: 'language',
   hideAmounts: 'hide_amounts',
+  simple: 'simple_mode',
   currency: 'currency',
 } as const
 
@@ -27,11 +30,14 @@ export function parsePreferences(rows: { key: string; value: string }[]): Prefer
   const get = (key: string) => rows.find((r) => r.key === key)?.value
   const mode = get(PREF_KEYS.mode)
   const lang = get(PREF_KEYS.lang)
+  const simple = get(PREF_KEYS.simple) === '1'
   return {
     look: get(PREF_KEYS.look) === 'sky' ? 'sky' : 'dew',
     mode: mode === 'light' || mode === 'dark' ? mode : 'auto',
-    lang: lang === 'en' || lang === 'bn' ? lang : deviceLang(),
+    // Amma mode is Bangla only. The chosen language comes back when it is turned off.
+    lang: simple ? 'bn' : lang === 'en' || lang === 'bn' ? lang : deviceLang(),
     hideAmounts: get(PREF_KEYS.hideAmounts) === '1',
+    simple,
     currency: get(PREF_KEYS.currency) ?? 'BDT',
   }
 }

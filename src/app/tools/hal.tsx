@@ -63,9 +63,7 @@ export default function HalkhataScreen() {
 
   const send = async () => {
     await setSetting(KHATA_SHOP_KEY, name.trim())
-    await shareImage(card).catch(() =>
-      confirm({ title: t.hal.failed, message: t.hal.failedMessage, confirmLabel: t.common.ok, destructive: false }),
-    )
+    await shareImage(card).catch(() => confirm({ title: t.hal.failed, message: t.hal.failedMessage, info: true }))
   }
 
   return (

@@ -61,6 +61,14 @@ function RootNavigator() {
       />
       <Stack.Screen name="modals/record-form" options={{ presentation: 'modal', headerShown: true, title: '' }} />
       <Stack.Screen
+        name="modals/amma-entry"
+        options={{ presentation: 'modal', headerShown: true, title: t.amma.spent }}
+      />
+      <Stack.Screen
+        name="modals/amma-list"
+        options={{ presentation: 'modal', headerShown: true, title: t.amma.list }}
+      />
+      <Stack.Screen
         name="modals/reminder"
         options={{ presentation: 'modal', headerShown: true, title: t.reminder.title }}
       />

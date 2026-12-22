@@ -74,8 +74,7 @@ export function BackupCard({ children }: { children?: ReactNode }) {
   const problem = get(BACKUP_KEYS.autoError)
   const locked = get(LOCKED_KEY) === '1'
 
-  const tell = (title: string, message: string) =>
-    confirm({ title, message, confirmLabel: t.common.ok, destructive: false })
+  const tell = (title: string, message: string) => confirm({ title, message, info: true })
 
   const make = async (run: () => Promise<ExportResult>) => {
     try {

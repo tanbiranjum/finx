@@ -29,17 +29,32 @@ function tokens(body: string): Token[] {
   }))
 }
 
-// Beginnings of words that change what a message means. When they differ, FinX skips the
-// message, because a missed one is better than money in the wrong direction.
-const SIGNALS =
-  'credit debit receiv sent send paid pay deposit withdr cash transfer purchase add deduct charg refund revers fail declin cancel reject unsuccess success insufficien pending request will not due bill offer bonus win otp জমা উত্তোলন ক্রেডিট ডেবিট পেয়েছ পাঠা পেমেন্ট কেটে কাটা ফেরত ব্যর্থ বাতিল সফল হয়নি অপর্যাপ্ত অফার বোনাস'
+// Words that change what a message means. When they differ, FinX skips the message,
+// because a missed one is better than money in the wrong direction. English words must
+// match whole, or the name "Billal" would count as "bill".
+// ponytail: a list can miss a word, so every import also posts a notification with Undo.
+const SIGNALS = new Set(
+  (
+    'credit credited credits cr debit debited debits dr to from in out by received receive receives sent send sends ' +
+    'paid pay payment deposit deposited withdraw withdrawn withdrawal cash transfer transferred purchase purchased ' +
+    'spent added deducted charged refund refunded reversed reversal returned fail fails failed failure declined ' +
+    'denied cancelled canceled rejected blocked held hold expired error unable cannot could unsuccessful successful ' +
+    'successfully success insufficient low pending processing request requested requesting will not no due bill offer ' +
+    'bonus cashback win won otp থেকে নাই নি না'
+  )
+    .normalize('NFC')
+    .split(' '),
+)
+// Bangla words take endings, so here the beginning is enough.
+const BANGLA_SIGNALS =
+  'জমা উত্তোলন ক্রেডিট ডেবিট পেয়ে পাঠা পেমেন্ট পরিশোধ কেটে কাটা খরচ ফেরত ব্যর্থ বাতিল স্থগিত ব্লক সফল হয়নি অপর্যাপ্ত অফার বোনাস ক্যাশ'
     .normalize('NFC')
     .split(' ')
 
 const signalsOf = (list: Token[]) =>
   list
     .map((t) => t.text.toLowerCase().normalize('NFC'))
-    .filter((word) => SIGNALS.some((s) => word.startsWith(s)))
+    .filter((word) => SIGNALS.has(word) || BANGLA_SIGNALS.some((s) => word.startsWith(s)))
     .join(' ')
 
 const shape = (list: Token[]) => list.map((t) => (t.number ? '#' : t.text.toLowerCase())).join(' ')

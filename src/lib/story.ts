@@ -12,6 +12,7 @@ export type Story = {
   /** Days so far without spending. */
   quietDays: number
   count: number
+  spendCount: number
 }
 
 const spentIn = (list: Entry[]) => list.filter((e) => e.type === 'expense').reduce((s, e) => s + e.amount, 0)
@@ -32,7 +33,8 @@ export function monthStory(month: Entry[], before: Entry[], start: number, end: 
     change: last ? Math.round(((spent - last) / last) * 100) : null,
     top: top ? { category: top[0], amount: top[1], percent: Math.round((top[1] / spent) * 100) } : null,
     biggest,
-    quietDays: Math.max(0, days - new Set(out.map((e) => dayStart(e.date))).size),
+    quietDays: Math.max(0, days - new Set(out.filter((e) => e.date < end).map((e) => dayStart(e.date))).size),
     count: month.length,
+    spendCount: out.length,
   }
 }
