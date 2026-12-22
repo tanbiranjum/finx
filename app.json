@@ -40,6 +40,7 @@
       ],
       "./plugins/with-text-width",
       "./plugins/with-note-shortcut",
+      "./plugins/with-back-to-background",
       "expo-sqlite",
       "expo-secure-store",
       [
