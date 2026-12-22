@@ -1,1 +1,75 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 @AGENTS.md
+
+FinX is an offline personal finance tracker (Expo SDK 56, React Native, TypeScript). There is no server, account, or analytics. All data stays on the device, so do not add network calls that send user data. The shipped product is an Android APK. SMS import and the home-screen widget are Android only.
+
+## Commands
+
+The lockfile is `bun.lock`, so use bun.
+
+```bash
+bun install
+bun run android        # native build and run (needed for SMS import and the widget)
+bun run start          # Metro dev server
+bun run lint           # Biome check on ./src
+bun run format         # Biome check with fixes written
+bunx tsc --noEmit      # type check (no package script for this)
+bun run db:generate    # generate a migration after editing src/db/schema.ts
+```
+
+- `bun test` runs the only test file, `src/db/repo.test.js`. It runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun test -t "name"`. It is `.js` because `@types/bun` is not installed.
+- Do not run `reset-project`. It is the Expo starter script and it moves or deletes `src/`.
+- `/android` and `/ios` are generated and gitignored. Make native changes in `app.json` or `modules/`.
+- A release bump changes `version` in both `app.json` and `package.json`, plus `android.versionCode` in `app.json`.
+
+## Architecture
+
+### Data flow
+
+SQLite is the only store. Screens read with Drizzle's `useLiveQuery(db.select()...)`, so they refresh on their own after a write. All writes go through functions in `src/db/repo.ts`. No other file writes to the database.
+
+Rules that keep money correct:
+
+- Amounts are positive integer minor units (1 BDT = 100). `type` gives the direction. Use `parseMoney` and `formatMoney` in `src/lib/format.ts`. Dates are epoch milliseconds.
+- `wallets.balance` is a stored running total, not computed from history. Any function that adds, edits, or removes a money movement must also adjust the balance.
+- `db.transaction` callbacks must be synchronous: use `.run()`, `.get()`, or `.all()`, and never `await`. The expo-sqlite driver in drizzle-orm commits as soon as the callback returns, so an async callback runs outside the transaction and is not rolled back on failure.
+- Transfers live in their own table and never count as income or expense.
+- Debts and repayments move a wallet only when `walletId` is set. A null `walletId` means tracking only, or cash. In `recordPayment`, leaving `walletId` out falls back to the debt's wallet, so pass `null` for cash.
+- Deleting a debt does not reverse wallet balances. This is intentional, and the confirm dialog says so. Deleting a transaction, transfer, or repayment does reverse them.
+- For bulk deletes, keep `.where(sql\`1 = 1\`)`. A bare `DELETE` skips SQLite's update hook, so live queries would not refresh.
+- `src/db/client.ts` turns on `PRAGMA foreign_keys`, which SQLite leaves off by default. `deleteWallet`, `deletePerson`, `deleteDebt`, and `resetData` rely on the cascades. Older app versions did not enforce them, so `importData` drops rows whose parent is missing.
+
+### Schema changes
+
+1. Edit `src/db/schema.ts`, then run `bun run db:generate`. Commit everything it changes in `drizzle/`. The `.sql` files are bundled through `babel.config.js` and `metro.config.js`.
+2. Migrations run on app start in `src/app/_layout.tsx`, which blocks the UI until they finish. The headless tasks below do not run them.
+3. Watch for generated migrations that rebuild a table (create new, copy, `DROP TABLE`). Migrations run inside a transaction, where `PRAGMA foreign_keys=OFF` does nothing, so dropping a parent table would cascade and delete its child rows. Turn foreign keys off before `useMigrations` runs, or avoid the rebuild.
+4. For a new table
+
+### Entry points and background work
+
+`index.js` is the custom entry. It starts expo-router and registers two headless handlers (JS that Android runs with no UI on screen):
+
+- **Widget:** `src/widgets/task-handler.tsx` renders the balance widget from the database. While the app is open, `WidgetUpdater` pushes updates.
+- **Bank SMS:** `SmsReceiver.kt`, then `SmsHeadlessTaskService.kt` (both in `modules/sms-listener`), then the `SmsImportTask` JS task, then `importSms` in `src/lib/sms-import.ts`. This one path handles the app being open, in the background, or killed. The module's `addSmsListener` is currently unused. `importSms` skips a repeat of the same message body within 2 minutes.
+
+Code reached from these handlers cannot use React context or hooks.
+
+To support a new bank, add a parser in `src/lib/sms-parser.ts`, then extend `BankId` and `BANKS` in `src/lib/banks.ts`. `senderAliases` must be uppercase letters only, because senders are normalized that way before matching. Supported now: City Bank, Standard Chartered, bKash. A wallet links to a bank through `wallets.smsSender`, which holds the bank id, not the raw sender name.
+
+`_layout.tsx` also mounts UI-less components: `SmsImporter` (asks for permissions only), `RecurringRunner` (posts due recurring rules on launch and on return to the foreground), and `NotificationRouter` (View and Undo on SMS notifications).
+
+### Lock screen
+
+The PIN is optional. Its salted hash is in SecureStore, not SQLite, so it is not part of backups. `LockOverlay` covers the navigator instead of unmounting it, so half-filled forms survive a re-lock. Keep it that way. The app re-locks after 5 minutes in the background.
+
+### UI conventions
+
+- Routes are in `src/app` (typed routes on). Forms are modal routes in `src/app/modals`. Register new non-tab screens in `_layout.tsx` for their title and presentation.
+- Use `useTheme()` (`src/hooks/use-theme.ts`) for colors, `Spacing` (`src/constants/theme.ts`) for spacing, `useConfirm()` for dialogs instead of `Alert`, and `useCurrency()` or `<Money>` for amounts.
+- App preferences are string key/value rows in the `settings` table. Components read them with `useLiveQuery`, other code with `getSetting`, and all writes use `setSetting`. The biometric toggle is in SecureStore instead.
+- Receipts are stored as paths relative to the document directory. Load them with `resolveReceipt()`. Avatars are stored as absolute paths, so they can break after a reinstall. Backups contain only the database rows, not the image files.
+- React Compiler is enabled in `app.json`.
