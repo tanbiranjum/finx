@@ -119,3 +119,7 @@ test('shops in SMS', () => {
   ).toBe('BEST BUY')
   expect(parseCityBankSms('CITY\nATM TXN\nTk. 3,015 Withdrawal\nTk. 11,316 Balance').shop).toBeUndefined()
 })
+
+test('a trip abroad is spending, not income', () => {
+  for (const text of ['bidesh tour 50000', 'বিদেশ ভ্রমণ ৫০০০০']) expect(parseQuick(text).type).not.toBe('income')
+})

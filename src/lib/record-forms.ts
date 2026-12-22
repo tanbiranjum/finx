@@ -19,6 +19,8 @@ export type FormSpec = {
   sum?: string[]
   /** At least one of these must be filled in. */
   oneOf?: string[]
+  /** Values taken from the parent when a row is made, so changing the parent later does not change old rows. */
+  copy?: Record<string, string>
   /** With a `wallet` field: the entry it adds. The category can depend on a choice. */
   entry?: { type: 'income' | 'expense'; category: string; categoryBy?: { key: string; map: Record<string, string> } }
 }
@@ -132,6 +134,7 @@ export const RECORD_FORMS = {
       date,
       wallet,
     ],
+    copy: { flat: 'name', tenant: 'tenant' },
     sum: ['rent', 'gas', 'water', 'power', 'more'],
     entry: { type: 'income', category: 'rental' },
   },

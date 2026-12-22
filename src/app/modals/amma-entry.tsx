@@ -33,13 +33,16 @@ export default function AmmaEntry() {
   const categories = useCategories()
   const type = useLocalSearchParams<{ type: 'income' | 'expense' }>().type === 'income' ? 'income' : 'expense'
   const { data: walletRows } = useLiveQuery(db.select().from(wallets))
-  const { data: last } = useLiveQuery(db.select().from(transactions).orderBy(desc(transactions.date)).limit(1))
+  // The wallet used last, read once: an SMS that comes in now must not change the choice.
+  const [usual] = useState(
+    () => db.select().from(transactions).orderBy(desc(transactions.id)).limit(1).get()?.walletId ?? null,
+  )
   const [text, setText] = useState('')
   const [category, setCategory] = useState('other')
   const [picked, setPicked] = useState<number | null>(null)
   const [saved, setSaved] = useState(false)
   const amount = parseMoney(text)
-  const walletId = picked ?? last[0]?.walletId ?? walletRows[0]?.id
+  const walletId = picked ?? usual ?? walletRows[0]?.id
 
   const save = async () => {
     if (walletId === undefined) return

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, Chips, Field, Hint, Label, MoneyField, Page, Row } from '@/components/ui/kit'
 import { db } from '@/db/client'
 import { deleteRecord, setSetting, splitRemittance } from '@/db/repo'
-import { transactions, wallets } from '@/db/schema'
+import { transactions, transfers, wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useRecords } from '@/hooks/use-records'
 import { useSetting } from '@/hooks/use-setting'
@@ -41,7 +41,10 @@ export default function AbroadScreen() {
       .orderBy(desc(transactions.date)),
     [today],
   )
-  const { rows: history } = useRecords<{ from: number; parts: Record<RemitPart, number> }>('remit')
+  const { rows: history } = useRecords<{ from: number; parts: Record<RemitPart, number>; transfers?: number[] }>(
+    'remit',
+  )
+  const { data: moved } = useLiveQuery(db.select({ id: transfers.id }).from(transfers))
   const [picked, setPicked] = useState<number | null>(null)
   const [typed, setTyped] = useState('')
   const [walletId, setWalletId] = useState<number | null>(null)
@@ -54,10 +57,10 @@ export default function AbroadScreen() {
   const setPart = (k: RemitPart, change: Partial<RemitPlan[RemitPart]>) =>
     setEdited({ ...plan, [k]: { ...plan[k], ...change } })
 
-  // Money that already came in, by SMS or by hand, and was not split yet.
+  // Money that already came in, by SMS or by hand, and was not split yet. Money from abroad first.
   const recent = income
     .filter((x) => !history.some((h) => h.data.from === x.id || h.transactionId === x.id))
-    .slice(0, 4)
+    .sort((a, b) => Number(b.category === 'remittance') - Number(a.category === 'remittance'))
   const arrived = recent.find((x) => x.id === picked)
   const amount = arrived?.amount ?? parseMoney(typed)
   const source = arrived?.walletId ?? walletId ?? walletRows[0]?.id
@@ -178,7 +181,13 @@ export default function AbroadScreen() {
                 subtitle={REMIT_PARTS.map((k) => `${t.abroad.parts[k]} ${f.money(h.data.parts[k])}`).join(', ')}
                 value={f.money(h.amount)}
                 onPress={async () => {
-                  const message = h.transactionId ? t.abroad.undoAll : t.abroad.undoMoves
+                  const lost = (h.data.transfers ?? []).some((id) => !moved.some((x) => x.id === id))
+                  const message = [
+                    h.transactionId ? t.abroad.undoAll : t.abroad.undoMoves,
+                    lost ? t.abroad.undoLost : '',
+                  ]
+                    .filter(Boolean)
+                    .join('\n\n')
                   if (await confirm({ title: t.abroad.undo, message })) await deleteRecord(h.id)
                 }}
               />

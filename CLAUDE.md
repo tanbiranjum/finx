@@ -40,7 +40,7 @@ Rules that keep money correct:
 - Debts and repayments move a wallet only when `walletId` is set. A null `walletId` means tracking only, or cash. In `recordPayment`, leaving `walletId` out falls back to the debt's wallet, so pass `null` for cash.
 - An SMS entry goes through `addSmsTransaction`, which stores the bank's stated balance in `wallets.smsBalance` and adds the fee only when the balances prove it is on top of the amount.
 - Tools keep their rows in `records` (`kind`, optional `parentId`, JSON `data`). Money moves only through the linked transaction: use `addRecord` with `entry`, and `deleteRecord`, which undoes that entry but not those of the rows inside.
-- `splitRemittance` keeps the ids of its transfers in the record (`data.transfers`), and `deleteRecord` undoes those too.
+- `splitRemittance` keeps the ids of its transfers in the record (`data.transfers`), and `deleteRecord` and `deleteTransaction` undo those too.
 - `openNewKhata` closes a person's open loans and carries the rest into one new debt (`debts.carriedTo`). Payments of a carried debt cannot be deleted. Deleting the new debt opens the old ones again, and is refused while it has payments.
 - Deleting a debt does not reverse wallet balances. This is intentional, and the confirm dialog says so. Deleting a transaction, transfer, or repayment does reverse them.
 - For bulk deletes, keep `.where(sql\`1 = 1\`)`. A bare `DELETE` skips SQLite's update hook, so live queries would not refresh.

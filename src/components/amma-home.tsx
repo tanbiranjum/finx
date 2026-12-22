@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import { useRouter } from 'expo-router'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { useConfirm } from '@/components/confirm-dialog'
@@ -51,12 +51,16 @@ export function AmmaHome() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View>
+        <Pressable
+          onPress={() => setSetting(PREF_KEYS.hideAmounts, hideAmounts ? '0' : '1')}
+          accessibilityRole="button"
+          accessibilityHint={hideAmounts ? t.home.showAmounts : t.home.hideAmounts}>
           <ThemedText style={styles.caption}>{t.amma.have}</ThemedText>
           <ThemedText style={styles.total} numberOfLines={1} adjustsFontSizeToFit>
             {!updatedAt ? ' ' : hideAmounts ? hiddenMoney(currency) : f.money(total)}
           </ThemedText>
-        </View>
+          {hideAmounts ? <ThemedText style={styles.caption}>{t.amma.tapToShow}</ThemedText> : null}
+        </Pressable>
         {big('cart', t.amma.spent, () => router.push('/modals/amma-entry?type=expense'), theme.accent, theme.onAccent)}
         {big('hand-coin', t.amma.got, () => router.push('/modals/amma-entry?type=income'), theme.hero, theme.heroText)}
         {big(

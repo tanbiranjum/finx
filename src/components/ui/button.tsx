@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, type PressableProps, StyleSheet, type Vie
 
 import { ThemedText } from '@/components/themed-text'
 import { Spacing } from '@/constants/theme'
+import { usePreferences } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 
 export type ButtonVariant = 'primary' | 'success' | 'danger' | 'outline' | 'ghost'
@@ -35,6 +36,8 @@ export function Button({
   style,
 }: Props) {
   const theme = useTheme()
+  // Amma mode: large text everywhere.
+  const { simple } = usePreferences()
 
   const palette: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
     primary: { bg: theme.accent, fg: theme.onAccent, border: 'transparent' },
@@ -69,7 +72,7 @@ export function Button({
         <>
           {leftIcon}
           {children ?? (
-            <ThemedText type="default" style={{ color: c.fg, fontWeight: '700', textAlign: 'center' }}>
+            <ThemedText type="default" style={[styles.label, { color: c.fg }, simple && size === 'md' && styles.large]}>
               {label}
             </ThemedText>
           )}
@@ -90,4 +93,6 @@ const styles = StyleSheet.create({
   md: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.four },
   sm: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, minHeight: 48 },
   fill: { flex: 1 },
+  label: { fontWeight: '700', textAlign: 'center' },
+  large: { fontSize: 24, lineHeight: 38 },
 })

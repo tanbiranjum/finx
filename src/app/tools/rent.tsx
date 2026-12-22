@@ -21,7 +21,7 @@ import { takaInWords } from '@/lib/words'
 const OWNER_KEY = 'rent_owner'
 type Bills = { gas: number; water: number; power: number }
 type Flat = Bills & { name: string; tenant: string }
-type Paid = Bills & { month: number; rent: number; more: number }
+type Paid = Bills & { month: number; rent: number; more: number; flat?: string; tenant?: string }
 
 // The receipt is always Bangla: it is for the tenant.
 const LINES = [
@@ -51,11 +51,24 @@ export default function RentScreen() {
   const billsOf = (flatId: number) =>
     bills.filter((b) => b.parentId === flatId).sort((a, b) => b.data.month - a.data.month || b.date - a.date)
 
+  /** Rent of this month: paid, partly paid or not yet. */
+  const statusOf = (x: (typeof flats)[number]) => {
+    const list = billsOf(x.id).filter((b) => monthRange(b.data.month).start === month)
+    const rent = list.reduce((s, b) => s + b.data.rent, 0)
+    const paid = list.length > 0 && rent >= x.amount
+    return {
+      value: paid ? t.rent.paid : list.length ? t.rent.partPaid : t.rent.notPaid,
+      valueTone: paid ? ('income' as const) : ('expense' as const),
+    }
+  }
+
   const bill = bills.find((b) => b.id === Number(params.bill))
   const flat = flats.find((x) => x.id === (bill?.parentId ?? Number(params.id)))
 
   if (flat && bill) {
     const owner = typedOwner ?? savedOwner ?? ''
+    // As it was when the rent was paid.
+    const tenant = bill.data.tenant ?? flat.data.tenant
     const taka = (minor: number) => formatMoney(minor, currency, 'bn')
     const send = async () => {
       await setSetting(OWNER_KEY, owner.trim())
@@ -70,8 +83,8 @@ export default function RentScreen() {
           <ThemedText style={styles.title}>ভাড়ার রসিদ</ThemedText>
           <ThemedText style={styles.center}>{periodLabel('month', new Date(bill.data.month), 'bn')}</ThemedText>
           <View style={styles.line} />
-          <Pair label="বাসা" value={flat.data.name} />
-          {flat.data.tenant ? <Pair label="ভাড়াটিয়া" value={flat.data.tenant} /> : null}
+          <Pair label="বাসা" value={bill.data.flat ?? flat.data.name} />
+          {tenant ? <Pair label="ভাড়াটিয়া" value={tenant} /> : null}
           <Pair label="টাকা পাওয়ার তারিখ" value={formatDate(bill.date, 'bn')} />
           <View style={styles.line} />
           {LINES.map(([key, label]) =>
@@ -89,7 +102,6 @@ export default function RentScreen() {
 
   if (flat) {
     const list = billsOf(flat.id)
-    const paid = list.some((b) => b.data.month === month)
     const { gas = 0, water = 0, power = 0 } = flat.data
     const preset = JSON.stringify({ rent: flat.amount, gas, water, power })
     return (
@@ -106,11 +118,7 @@ export default function RentScreen() {
         <Hero label={t.rent.monthly} value={f.money(flat.amount + gas + water + power)} />
         <Card>
           {flat.data.tenant ? <Row title={t.rent.tenant} value={flat.data.tenant} /> : null}
-          <Row
-            title={monthName(month)}
-            value={paid ? t.rent.paid : t.rent.notPaid}
-            valueTone={paid ? 'income' : 'expense'}
-          />
+          <Row title={monthName(month)} {...statusOf(flat)} />
         </Card>
         <Label>{list.length ? t.rent.receipts : t.rent.none}</Label>
         {list.length ? (
@@ -131,7 +139,7 @@ export default function RentScreen() {
     )
   }
 
-  const got = bills.filter((b) => b.data.month === month).reduce((s, b) => s + b.amount, 0)
+  const got = bills.filter((b) => monthRange(b.data.month).start === month).reduce((s, b) => s + b.amount, 0)
   return (
     <Page
       title={t.tools.items.rent.name}
@@ -141,15 +149,13 @@ export default function RentScreen() {
           <Hero label={t.rent.gotFor(monthName(month))} value={f.money(got)} />
           <Card>
             {flats.map((x) => {
-              const paid = billsOf(x.id).some((b) => b.data.month === month)
               return (
                 <Row
                   key={x.id}
                   icon="home-city"
                   title={x.data.name}
                   subtitle={x.data.tenant || undefined}
-                  value={paid ? t.rent.paid : t.rent.notPaid}
-                  valueTone={paid ? 'income' : 'expense'}
+                  {...statusOf(x)}
                   onPress={() => router.push(`/tools/rent?id=${x.id}`)}
                 />
               )

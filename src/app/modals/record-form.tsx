@@ -87,7 +87,7 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
         key === 'amount' ? existing?.amount : key === 'date' ? existing?.date : (existing?.data[key] ?? preset[key])
       if (type === 'money') start[key] = typedMoney(Number(saved ?? preset[key] ?? 0))
       else if (type === 'number' || type === 'decimal') start[key] = saved ? f.digits(String(saved)) : ''
-      else if (type === 'month') start[key] = Number(saved ?? monthRange(Date.now()).start)
+      else if (type === 'month') start[key] = monthRange(Number(saved ?? Date.now())).start
       else if (type === 'date') start[key] = existing ? ((saved as number) ?? null) : new Date().setHours(0, 0, 0, 0)
       else if (type === 'choice') start[key] = (saved as string) ?? choices?.[0] ?? null
       else start[key] = (saved as string) ?? ''
@@ -103,7 +103,17 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
     const v = values[key]
     if (type === 'money') return parseMoney(String(v ?? ''))
     if (type === 'number') return Number.parseInt(asciiDigits(String(v ?? '')), 10) || 0
-    if (type === 'decimal') return Number.parseFloat(asciiDigits(String(v ?? ''))) || 0
+    if (type === 'decimal') {
+      // Both 1.5 and 1,5 mean one and a half here.
+      const n = Number(
+        asciiDigits(String(v ?? ''))
+          .trim()
+          .replace(',', '.'),
+      )
+      return n > 0 ? n : 0
+    }
+    // The middle of the month stays in that month in every time zone.
+    if (type === 'month') return new Date(Number(v)).setDate(15) + 12 * 3600000
     if (type === 'member') return v || members[0]
     return typeof v === 'string' ? v.trim() : v
   }
@@ -134,6 +144,8 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
       else if (key === 'date') date = withTime(value as number, existing?.date)
       else data[key] = value
     }
+    if (spec.copy && !existing)
+      for (const [key, source] of Object.entries(spec.copy)) data[key] = parents[0]?.data[source]
     if (spec.sum) amount = spec.sum.reduce((s, key) => s + Number(data[key] ?? 0), 0)
     if (existing) {
       if (existing.transactionId) {
@@ -145,17 +157,18 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
       }
       const renamed =
         params.kind === 'mess' && changedName(namesIn(String(existing.data.members)), namesIn(String(data.members)))
-      if (
-        renamed &&
-        (await confirm({
+      if (renamed) {
+        const same = await confirm({
           title: t.mess.same(renamed.from, renamed.to),
           message: t.mess.sameMessage(renamed.from, renamed.to),
           confirmLabel: t.mess.sameYes,
           cancelLabel: t.mess.sameNo,
           destructive: false,
-        }))
-      )
-        await renameMember(existing.id, renamed.from, renamed.to)
+        })
+        // Closed without an answer: back to the form, nothing saved.
+        if (same === null) return setSaving(false)
+        if (same) await renameMember(existing.id, renamed.from, renamed.to)
+      }
       await updateRecord(existing.id, { amount, date, data })
     } else {
       const wantsEntry = spec.entry && spec.fields.some((x) => x.type === 'wallet')
@@ -185,7 +198,7 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
       ? spec.entry?.type === 'income'
         ? t.forms.deleteIncome
         : t.forms.deleteMoney
-      : spec.page
+      : spec.page && !existing.parentId
         ? t.forms.deletePage
         : t.forms.deleteOnly
     if (!(await confirm({ title: t.forms.deleteTitle, message }))) return

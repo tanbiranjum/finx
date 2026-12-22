@@ -502,4 +502,40 @@ describe('1.8 money from abroad', () => {
     expect(total()).toEqual(before)
     expect(rows('transactions').some((x) => x.id === arrivedId)).toBe(true)
   })
+  test('deleting the income by hand undoes the transfers too', async () => {
+    const [a, b] = rows('wallets').map((w) => w.id)
+    const before = total()
+    await repo.splitRemittance({ walletId: a, amount: 1000, parts, moves: [{ toWalletId: b, amount: 200, note: 'x' }] })
+    await repo.deleteTransaction(rows('records').find((r) => r.kind === 'remit').transaction_id)
+    expect(total()).toEqual(before)
+    expect(rows('records').some((r) => r.kind === 'remit')).toBe(false)
+  })
+  test('a backup forgets transfers that were deleted', async () => {
+    const [a, b] = rows('wallets').map((w) => w.id)
+    await repo.splitRemittance({ walletId: a, amount: 1000, parts, moves: [{ toWalletId: b, amount: 200, note: 'x' }] })
+    await repo.splitRemittance({ walletId: a, amount: 1000, parts, moves: [{ toWalletId: b, amount: 300, note: 'x' }] })
+    const kept = rows('transfers').at(-1).id
+    await repo.deleteTransfer(rows('transfers').at(-2).id)
+    await repo.importData(JSON.parse(JSON.stringify(await repo.exportData())))
+    const ids = rows('records')
+      .filter((r) => r.kind === 'remit')
+      .map((r) => JSON.parse(r.data).transfers)
+    expect(ids).toEqual([[], [kept]])
+  })
+})
+
+test('the lines of a rent receipt follow its total', async () => {
+  const id = await repo.addRecord({
+    kind: 'rent_paid',
+    amount: 1100,
+    data: { rent: 1000, gas: 100, water: 0, power: 0, more: 0 },
+    entry: { walletId: rows('wallets')[0].id, type: 'income' },
+  })
+  const row = () => rows('records').find((r) => r.id === id)
+  const change = async (amount) => {
+    await repo.updateTransaction(row().transaction_id, { amount })
+    return JSON.parse(row().data)
+  }
+  expect(await change(1200)).toMatchObject({ rent: 1000, gas: 100, more: 100 })
+  expect(await change(50)).toMatchObject({ rent: 0, gas: 50, more: 0 })
 })

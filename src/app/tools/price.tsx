@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { EmptyState } from '@/components/empty-state'
 import { Card, Field, Hero, Hint, Label, Page, Row } from '@/components/ui/kit'
@@ -27,6 +27,11 @@ export default function PriceScreen() {
         : t.price.down(f.money(before - last))
 
   const item = items.find((x) => x.key === open)
+  // The item was renamed or its last price deleted, so this page has nothing to show.
+  const gone = open !== undefined && ready && !item
+  useEffect(() => {
+    if (gone) router.back()
+  }, [gone, router])
   if (item) {
     const { name, unit } = item.rows[0].data
     const moved = change(item.last, item.before)
@@ -64,7 +69,7 @@ export default function PriceScreen() {
     )
 
   const q = query.trim().toLowerCase().normalize('NFC')
-  const shown = items.filter((x) => x.key.includes(q))
+  const shown = items.filter((x) => x.rows[0].data.name.toLowerCase().normalize('NFC').includes(q))
   return (
     <Page title={t.tools.items.price.name} action={{ label: t.forms.price.title, onPress: () => add() }}>
       <Field label={t.price.search} value={query} onChangeText={setQuery} />

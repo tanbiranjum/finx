@@ -29,15 +29,13 @@ export function useRestore() {
           f.digits(counts.persons),
           f.digits(counts.debts),
         ),
-        confirmLabel: t.common.ok,
-        destructive: false,
+        info: true,
       })
     } catch {
       await confirm({
         title: t.settings.importFailed,
         message: t.settings.importFailedMessage,
-        confirmLabel: t.common.ok,
-        destructive: false,
+        info: true,
       })
     }
   }

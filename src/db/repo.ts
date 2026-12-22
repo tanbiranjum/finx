@@ -208,17 +208,40 @@ export async function updateTransaction(
       })
       .where(eq(transactions.id, id))
       .run()
-    tx.update(records)
-      .set({ amount: next.amount, date: input.date ?? old.date })
-      .where(eq(records.transactionId, id))
-      .run()
+    const record = tx.select().from(records).where(eq(records.transactionId, id)).get()
+    if (record)
+      tx.update(records)
+        .set({ amount: next.amount, date: input.date ?? old.date, data: fitLines(record, next.amount) })
+        .where(eq(records.id, record.id))
+        .run()
   })
+}
+
+/** The lines of a rent receipt must add up to its total: more goes to "other", less comes off line by line. */
+function fitLines(record: ToolRecord, amount: number): ToolRecord['data'] {
+  if (record.kind !== 'rent_paid') return record.data
+  const data = { ...record.data }
+  const lines = ['more', 'rent', 'power', 'water', 'gas']
+  let diff = amount - lines.reduce((s, key) => s + Number(data[key] ?? 0), 0)
+  for (const key of lines) {
+    const line = Number(data[key] ?? 0)
+    const change = Math.max(diff, -line)
+    data[key] = line + change
+    diff -= change
+  }
+  return data
 }
 
 /** Delete a transaction and move its money back, inside the caller's db transaction. */
 function removeTransaction(tx: Tx, id: number) {
   const row = tx.select().from(transactions).where(eq(transactions.id, id)).get()
   if (!row) return
+  // Money from abroad that was split: its transfers go too, because the record goes with this entry.
+  const linked = tx.select().from(records).where(eq(records.transactionId, id)).get()
+  if (linked) {
+    tx.delete(records).where(eq(records.id, linked.id)).run()
+    undoTransfers(tx, linked)
+  }
   const reverse = row.type === 'income' ? -row.amount : row.amount
   tx.update(wallets)
     .set({ balance: sql`${wallets.balance} + ${reverse}` })
@@ -310,7 +333,7 @@ export async function deleteRecord(id: number) {
     const row = tx.select().from(records).where(eq(records.id, id)).get()
     if (!row) return
     tx.delete(records).where(eq(records.id, id)).run()
-    for (const transfer of (row.data.transfers as number[] | undefined) ?? []) removeTransfer(tx, transfer)
+    undoTransfers(tx, row)
     if (row.transactionId) removeTransaction(tx, row.transactionId)
   })
 }
@@ -412,6 +435,10 @@ export async function createTransfer(input: {
 /** Undo a transfer: move the money and its fee back and remove the record. */
 export async function deleteTransfer(id: number) {
   await db.transaction((tx) => removeTransfer(tx, id))
+}
+
+function undoTransfers(tx: Tx, record: ToolRecord) {
+  for (const id of (record.data.transfers as number[] | undefined) ?? []) removeTransfer(tx, id)
 }
 
 function removeTransfer(tx: Tx, id: number) {
@@ -996,6 +1023,16 @@ export async function importData(raw: unknown): Promise<{
   const transfersOk = transfersIn
     .filter((t) => walletIds.has(t.fromWalletId) && walletIds.has(t.toWalletId))
     .map((t) => ({ ...t, feeTransactionId: linkedTx(t.feeTransactionId) }))
+  // An id that is not in the backup could later belong to another row, so forget it.
+  const transferIds = new Set(transfersOk.map((t) => t.id))
+  const linkedData = (r: ToolRecord) =>
+    r.kind === 'remit' && Array.isArray(r.data?.transfers)
+      ? {
+          ...r.data,
+          from: linkedTx(r.data.from as number | null),
+          transfers: r.data.transfers.filter((id) => transferIds.has(id)),
+        }
+      : r.data
   const extraRows = (table: (typeof EXTRA_TABLES)[number]): unknown[] => {
     const rows = data.extra?.[getTableName(table)]
     if (!Array.isArray(rows)) return []
@@ -1005,7 +1042,7 @@ export async function importData(raw: unknown): Promise<{
     return [...(rows as ToolRecord[])]
       .sort((a, b) => a.id - b.id)
       .filter((r) => (r.parentId == null || kept.has(r.parentId)) && kept.add(r.id))
-      .map((r) => ({ ...r, transactionId: linkedTx(r.transactionId) }))
+      .map((r) => ({ ...r, transactionId: linkedTx(r.transactionId), data: linkedData(r) }))
   }
   const recurringOk = recurringIn.filter((r) => walletIds.has(r.walletId)).map(knownCategory)
   const debtsIn = data.debts
