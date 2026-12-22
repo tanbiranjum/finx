@@ -58,6 +58,7 @@
     "web": "expo start --web",
     "lint": "biome check ./src",
     "format": "biome check --write ./src",
+    "test": "bun test --isolate",
     "db:generate": "drizzle-kit generate"
   },
   "private": true

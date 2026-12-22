@@ -10,4 +10,10 @@ export function addSmsListener(cb: (event: { sender: string; body: string }) => 
   return SmsListener.addListener('onSmsReceived', cb);
 }
 
+/** Turn a password into a 32-byte key (hex). Slow on purpose, so guessing is slow too. */
+export async function pbkdf2(password: string, saltBase64: string, rounds: number): Promise<string> {
+  if (!SmsListener) throw new Error('Not available in this build.');
+  return SmsListener.pbkdf2(password, saltBase64, rounds);
+}
+
 export default SmsListener;

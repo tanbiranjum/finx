@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react'
 import { AppState, type AppStateStatus } from 'react-native'
 
 import { runDueRecurring } from '@/db/repo'
+import { runAutoBackup } from '@/lib/backup'
 
 /**
- * Posts any due recurring transactions on mount and whenever the app returns to
+ * Posts any due recurring transactions, then makes the weekly backup if due, on mount and whenever the app returns to
  * the foreground (catch-up after it was backgrounded/closed). Mounted once at root.
  */
 export function RecurringRunner() {
@@ -14,9 +15,11 @@ export function RecurringRunner() {
     const run = () => {
       if (running.current) return
       running.current = true
-      runDueRecurring().finally(() => {
-        running.current = false
-      })
+      runDueRecurring()
+        .finally(() => {
+          running.current = false
+        })
+        .finally(() => runAutoBackup())
     }
 
     run()

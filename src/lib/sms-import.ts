@@ -3,8 +3,10 @@ import { and, eq, gte } from 'drizzle-orm'
 import { db } from '@/db/client'
 import { addTransaction, findWalletBySmsSender, getSetting } from '@/db/repo'
 import { transactions } from '@/db/schema'
+import { runAutoBackup } from '@/lib/backup'
 import { bankForSender } from '@/lib/banks'
-import { notifyTxImported, setupNotifications } from '@/lib/notifications'
+import { detectFakeSms, FAKE_SMS_KEY } from '@/lib/fake-sms'
+import { notifyFakeSms, notifyTxImported, setupNotifications } from '@/lib/notifications'
 import { loadPreferences } from '@/lib/preferences'
 
 /** Settings key for the "auto-import bank SMS" toggle. */
@@ -60,9 +62,18 @@ export async function importSms({ sender, body }: IncomingSms): Promise<void> {
   })
 }
 
-/** Headless task entry (registered in index.js) for app-killed SMS delivery. */
-export function smsImportTask(data: IncomingSms) {
-  return importSms(data).catch(() => {
-    // Swallow: a failed background import must not crash the headless task.
-  })
+/** Warn when a "you got money" SMS came from a normal number. The message is not kept. */
+async function warnIfFake(sms: IncomingSms): Promise<void> {
+  if ((await getSetting(FAKE_SMS_KEY)) !== '1') return
+  const fake = detectFakeSms(sms)
+  if (!fake) return
+  const { lang } = loadPreferences()
+  await setupNotifications(lang)
+  await notifyFakeSms(fake, lang)
+}
+
+/** Headless task entry (registered in index.js) for every SMS, also when the app is killed. */
+export async function smsImportTask(data: IncomingSms) {
+  // Each step stands alone: a failed one must not stop the next or crash the task.
+  for (const step of [warnIfFake, importSms, () => runAutoBackup()]) await step(data).catch(() => {})
 }

@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-import { eq } from 'drizzle-orm'
+import { inArray } from 'drizzle-orm'
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite'
 import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
@@ -9,18 +9,19 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { useAuth } from '@/auth/auth-context'
+import { BackupCard } from '@/components/backup-card'
 import { useConfirm } from '@/components/confirm-dialog'
-import { SMS_IMPORT_KEY } from '@/components/sms-importer'
+import { askSmsPermissions, SMS_IMPORT_KEY } from '@/components/sms-importer'
 import { ThemedText } from '@/components/themed-text'
 import { ThemedView } from '@/components/themed-view'
 import { Button } from '@/components/ui/button'
 import { Colors, type Look, Spacing, type Theme } from '@/constants/theme'
 import { db } from '@/db/client'
-import { importData, type ResetSelection, resetData, setSetting } from '@/db/repo'
+import { type ResetSelection, resetData, setSetting } from '@/db/repo'
 import { settings } from '@/db/schema'
 import { useFormat, usePreferences, useT } from '@/hooks/use-preferences'
 import { useScheme, useTheme } from '@/hooks/use-theme'
-import { exportBackupFile, pickBackupFile } from '@/lib/backup'
+import { FAKE_SMS_KEY } from '@/lib/fake-sms'
 import { CURRENCIES } from '@/lib/format'
 import { type Mode, PREF_KEYS } from '@/lib/preferences'
 
@@ -81,8 +82,15 @@ export default function SettingsScreen() {
   const [resetOpen, setResetOpen] = useState(false)
   const [sel, setSel] = useState<ResetSelection>({})
 
-  const { data: smsRows } = useLiveQuery(db.select().from(settings).where(eq(settings.key, SMS_IMPORT_KEY)))
-  const smsImport = smsRows?.[0]?.value === '1'
+  const { data: smsRows } = useLiveQuery(
+    db
+      .select()
+      .from(settings)
+      .where(inArray(settings.key, [SMS_IMPORT_KEY, FAKE_SMS_KEY])),
+  )
+  const isOn = (key: string) => smsRows?.some((s) => s.key === key && s.value === '1') ?? false
+  const smsImport = isOn(SMS_IMPORT_KEY)
+  const fakeSms = isOn(FAKE_SMS_KEY)
 
   const selectedCount = Object.values(sel).filter(Boolean).length
 
@@ -115,57 +123,17 @@ export default function SettingsScreen() {
     await removePin()
   }
 
-  const doExport = async () => {
-    try {
-      const res = await exportBackupFile()
-      if (res.method === 'saved') {
-        await confirm({
-          title: t.settings.exported,
-          message: t.settings.exportedMessage(res.name),
-          confirmLabel: t.common.ok,
-          destructive: false,
-        })
-      }
-    } catch {
+  const toggleFakeSms = async (on: boolean) => {
+    if (on && !(await askSmsPermissions(lang))) {
       await confirm({
-        title: t.settings.exportFailed,
-        message: t.settings.exportFailedMessage,
+        title: t.fakeSms.denied,
+        message: t.fakeSms.deniedMessage,
         confirmLabel: t.common.ok,
         destructive: false,
       })
+      return
     }
-  }
-
-  const doImport = async () => {
-    try {
-      const parsed = await pickBackupFile()
-      if (parsed == null) return // user cancelled the file picker
-      const ok = await confirm({
-        title: t.settings.importTitle,
-        message: t.settings.importMessage,
-        confirmLabel: t.settings.importConfirm,
-      })
-      if (!ok) return
-      const counts = await importData(parsed)
-      await confirm({
-        title: t.settings.imported,
-        message: t.settings.importedMessage(
-          f.digits(counts.wallets),
-          f.digits(counts.transactions),
-          f.digits(counts.persons),
-          f.digits(counts.debts),
-        ),
-        confirmLabel: t.common.ok,
-        destructive: false,
-      })
-    } catch {
-      await confirm({
-        title: t.settings.importFailed,
-        message: t.settings.importFailedMessage,
-        confirmLabel: t.common.ok,
-        destructive: false,
-      })
-    }
+    await setSetting(FAKE_SMS_KEY, on ? '1' : '0')
   }
 
   return (
@@ -315,6 +283,15 @@ export default function SettingsScreen() {
                   trackColor={{ true: theme.accent }}
                 />
               </View>
+              <View style={styles.rowBetween}>
+                <View style={styles.flex}>
+                  <ThemedText type="default">{t.fakeSms.label}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t.fakeSms.hint}
+                  </ThemedText>
+                </View>
+                <Switch value={fakeSms} onValueChange={toggleFakeSms} trackColor={{ true: theme.accent }} />
+              </View>
             </ThemedView>
           ) : null}
 
@@ -331,21 +308,7 @@ export default function SettingsScreen() {
           <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
             {t.settings.data}
           </ThemedText>
-          <ThemedView type="backgroundElement" style={styles.card}>
-            <Pressable style={styles.rowBetween} onPress={doExport}>
-              <View style={styles.dataRow}>
-                <MaterialCommunityIcons name="export-variant" size={20} color={theme.text} />
-                <ThemedText type="default">{t.settings.export}</ThemedText>
-              </View>
-              <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
-            </Pressable>
-            <Pressable style={styles.rowBetween} onPress={doImport}>
-              <View style={styles.dataRow}>
-                <MaterialCommunityIcons name="import" size={20} color={theme.text} />
-                <ThemedText type="default">{t.settings.import}</ThemedText>
-              </View>
-              <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
-            </Pressable>
+          <BackupCard>
             <Pressable style={styles.rowBetween} onPress={() => setResetOpen(true)}>
               <View style={styles.dataRow}>
                 <MaterialCommunityIcons name="trash-can-outline" size={20} color={theme.expense} />
@@ -355,7 +318,7 @@ export default function SettingsScreen() {
               </View>
               <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
             </Pressable>
-          </ThemedView>
+          </BackupCard>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
             {t.settings.about}

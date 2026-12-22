@@ -73,6 +73,10 @@ function RootNavigator() {
         name="modals/recurring-form"
         options={{ presentation: 'modal', headerShown: true, title: t.recurring.new }}
       />
+      <Stack.Screen
+        name="modals/backup-password"
+        options={{ presentation: 'modal', headerShown: true, title: t.backup.password }}
+      />
       <Stack.Screen name="modals/change-pin" options={{ presentation: 'modal', headerShown: true, title: t.pin.new }} />
     </Stack>
   )

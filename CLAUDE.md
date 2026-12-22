@@ -20,7 +20,7 @@ bunx tsc --noEmit      # type check (no package script for this)
 bun run db:generate    # generate a migration after editing src/db/schema.ts
 ```
 
-- `bun test` runs `src/db/repo.test.js` and `src/lib/format.test.js` (money, dates, Bangla text, color contrast). The first runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun test -t "name"`. They are `.js` because `@types/bun` is not installed.
+- `bun run test` runs `src/db/repo.test.js`, `src/lib/format.test.js` (money, dates, Bangla text, color contrast) and `src/lib/backup.test.js` (weekly backup, backup password, fake SMS rule). It passes `--isolate`, which plain `bun test` does not, and the files fail without it. The first runs the real `repo.ts`, drizzle driver, and migrations against an in-memory database. Run one test with `bun run test -t "name"`. They are `.js` because `@types/bun` is not installed.
 - Do not run `reset-project`. It is the Expo starter script and it moves or deletes `src/`.
 - `/android` and `/ios` are generated and gitignored. Make native changes in `app.json` or `modules/`.
 - A release bump changes `version` in both `app.json` and `package.json`, plus `android.versionCode` in `app.json`.
@@ -61,6 +61,13 @@ Code reached from these handlers cannot use React context or hooks.
 To support a new bank, add a parser in `src/lib/sms-parser.ts`, then extend `BankId` and `BANKS` in `src/lib/banks.ts`. `senderAliases` must be uppercase letters only, because senders are normalized that way before matching. Supported now: City Bank, Standard Chartered, bKash. A wallet links to a bank through `wallets.smsSender`, which holds the bank id, not the raw sender name.
 
 `_layout.tsx` also mounts UI-less components: `SmsImporter` (asks for permissions only), `RecurringRunner` (posts due recurring rules on launch and on return to the foreground), and `NotificationRouter` (View and Undo on SMS notifications).
+
+### Backups
+
+- `src/lib/backup.ts` saves, shares and restores. Restore through `restoreBackup`, not `importData`: a backup replaces every settings row, and `restoreBackup` puts this phone's own backup settings back.
+- The weekly backup (`runAutoBackup`) runs when the app opens or returns, and after each SMS. It does not use expo-background-task, which needs a network. It must never open a picker. It keeps the newest four `finx-auto-*.json` files and never deletes others.
+- `src/lib/backup-lock.ts` locks files with AES-GCM. The key comes from the password through `pbkdf2` in `modules/sms-listener` (Kotlin, because expo-crypto has none). The key is in SecureStore. The `backup_locked` setting stays on if the key is lost, so a backup is never silently saved unlocked.
+- `src/lib/fake-sms.ts` warns about "you got money" SMS from normal mobile numbers. It must never say a message is safe, and the message is not stored.
 
 ### Lock screen
 

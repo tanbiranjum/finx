@@ -2,12 +2,15 @@ import * as Notifications from 'expo-notifications'
 import { Platform } from 'react-native'
 
 import { type Lang, strings } from '@/i18n'
-import { formatMoney } from './format'
+import type { FakeSms } from './fake-sms'
+import { formatMoney, localDigits } from './format'
 
 /** Category whose two action buttons appear on auto-imported SMS transactions. */
 export const SMS_TX_CATEGORY = 'sms_tx'
 export const ACTION_UNDO = 'undo'
 export const ACTION_VIEW = 'view'
+
+const WARNING_CHANNEL = 'fake_sms'
 
 let configuredLang: Lang | null = null
 
@@ -22,8 +25,8 @@ export async function setupNotifications(lang: Lang): Promise<void> {
   const t = strings(lang).notifications
 
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldPlaySound: false,
+    handleNotification: async ({ request }) => ({
+      shouldPlaySound: request.content.data?.warning === true,
       shouldSetBadge: false,
       shouldShowBanner: true,
       shouldShowList: true,
@@ -34,6 +37,10 @@ export async function setupNotifications(lang: Lang): Promise<void> {
     await Notifications.setNotificationChannelAsync('default', {
       name: t.channel,
       importance: Notifications.AndroidImportance.DEFAULT,
+    })
+    await Notifications.setNotificationChannelAsync(WARNING_CHANNEL, {
+      name: strings(lang).fakeSms.channel,
+      importance: Notifications.AndroidImportance.HIGH,
     })
   }
 
@@ -75,5 +82,18 @@ export async function notifyTxImported(input: {
       categoryIdentifier: SMS_TX_CATEGORY,
     },
     trigger: null,
+  })
+}
+
+/** Loud warning about a "you got money" SMS that came from a normal number. */
+export async function notifyFakeSms({ amount, number, brand }: FakeSms, lang: Lang): Promise<void> {
+  const t = strings(lang).fakeSms
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: t.title,
+      body: t.body(formatMoney(amount, 'BDT', lang), localDigits(number, lang), brand),
+      data: { warning: true },
+    },
+    trigger: { channelId: WARNING_CHANNEL },
   })
 }
