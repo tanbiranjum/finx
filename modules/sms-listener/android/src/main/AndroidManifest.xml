@@ -15,5 +15,12 @@
     <service
       android:name="expo.modules.smslistener.SmsHeadlessTaskService"
       android:exported="false" />
+
+    <activity
+      android:name="expo.modules.smslistener.ShortcutActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.NoDisplay" />
   </application>
 </manifest>

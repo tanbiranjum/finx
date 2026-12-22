@@ -10,7 +10,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Chips, DeleteLink, Field, Hint, Label, MoneyField, Page } from '@/components/ui/kit'
 import { MonthPicker } from '@/components/ui/month-picker'
 import { db } from '@/db/client'
-import { addRecord, deleteRecord, renameMember, updateRecord, updateTransaction } from '@/db/repo'
+import { addRecord, deleteRecord, finishNote, renameMember, updateRecord, updateTransaction } from '@/db/repo'
 import { records, type ToolRecord, wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { monthRange } from '@/lib/budget'
@@ -27,6 +27,8 @@ type Params = {
   note?: string
   /** JSON with starting values, by field. */
   preset?: string
+  /** The quick note this came from, removed after saving. */
+  noteId?: string
   max?: string
   min?: string
 }
@@ -188,6 +190,7 @@ function Form({ params, existing }: { params: Params; existing?: ToolRecord }) {
               }
             : undefined,
       })
+      await finishNote(params.noteId)
     }
     router.back()
   }

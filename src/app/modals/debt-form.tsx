@@ -13,11 +13,12 @@ import { FormScreen } from '@/components/ui/form-screen'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
-import { createDebt } from '@/db/repo'
+import { createDebt, finishNote } from '@/db/repo'
 import { persons, wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import { parseMoney } from '@/lib/format'
+import { hasWords, parseQuick } from '@/lib/quick'
 
 type Type = 'lend' | 'borrow'
 
@@ -26,22 +27,26 @@ export default function DebtForm() {
   const t = useT()
   const f = useFormat()
   const router = useRouter()
-  const params = useLocalSearchParams<{ personId?: string }>()
+  const params = useLocalSearchParams<{ personId?: string; quick?: string; noteId?: string }>()
   const { data: personRows, updatedAt } = useLiveQuery(db.select().from(persons))
   const { data: walletRows } = useLiveQuery(db.select().from(wallets))
   const people = personRows ?? []
   const walletList = walletRows ?? []
 
   const [type, setType] = useState<Type>('lend')
-  const [amount, setAmount] = useState('')
+  // A quick note, such as "Rahim 500", fills in the form.
+  const [quick] = useState(() => (params.quick ? parseQuick(params.quick) : null))
+  const [amount, setAmount] = useState(quick?.amount ? f.digits(quick.amount / 100) : '')
   const [personId, setPersonId] = useState<number | null>(params.personId ? Number(params.personId) : null)
   const [walletId, setWalletId] = useState<number | null>(null)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(quick?.note ?? '')
   const [dueDate, setDueDate] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
 
   const lockedPersonId = params.personId ? Number(params.personId) : null
-  const effPerson = personId ?? people[0]?.id ?? null
+  // With a note nobody is picked unless one name matches, so the money never lands on the wrong person.
+  const named = quick ? people.filter((p) => hasWords(quick.note, p.name)) : people.slice(0, 1)
+  const effPerson = personId ?? (named.length === 1 ? named[0].id : null)
   const lockedPerson = lockedPersonId !== null ? people.find((p) => p.id === lockedPersonId) : undefined
   const effWallet = walletId // null = no wallet (does not affect balance)
   const minor = useMemo(() => parseMoney(amount), [amount])
@@ -58,6 +63,7 @@ export default function DebtForm() {
       note: note.trim() || undefined,
       dueDate,
     })
+    await finishNote(params.noteId)
     router.back()
   }
 

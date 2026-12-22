@@ -5,6 +5,7 @@ export const PINNED_TOOLS_KEY = 'tools'
 
 /** Every tool on the Tools page, in its group. Its name and hint are in `t.tools.items[key]`, its screen is `/tools/<key>`. */
 export const TOOLS = [
+  { key: 'notes', icon: 'note-edit-outline', group: 'daily' },
   { key: 'budget', icon: 'calendar-check', group: 'daily' },
   { key: 'ahead', icon: 'calendar-end', group: 'daily' },
   { key: 'price', icon: 'basket', group: 'daily' },

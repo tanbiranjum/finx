@@ -14,7 +14,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { BalanceCheck, KhataCard, SafeCard } from '@/components/home-cards'
+import { BalanceCheck, KhataCard, NotesCard, SafeCard } from '@/components/home-cards'
 import { Money } from '@/components/money'
 import { QuickAdd } from '@/components/quick-add'
 import { ThemedText } from '@/components/themed-text'
@@ -135,7 +135,10 @@ export default function Dashboard() {
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
         <SafeAreaView edges={['top']} style={styles.body}>
           {/* Swipable balance cards: Total + per-wallet */}
           <View onLayout={onCarouselLayout}>
@@ -258,6 +261,7 @@ export default function Dashboard() {
             <BalanceCheck key={w.id} wallet={w} />
           ))}
           {walletRows.length ? <QuickAdd entries={latest} rules={rules.filter((r) => r.active)} /> : null}
+          <NotesCard />
           <ToolTiles />
 
           <View style={styles.sectionHead}>

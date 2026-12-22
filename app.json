@@ -39,6 +39,7 @@
         }
       ],
       "./plugins/with-text-width",
+      "./plugins/with-note-shortcut",
       "expo-sqlite",
       "expo-secure-store",
       [

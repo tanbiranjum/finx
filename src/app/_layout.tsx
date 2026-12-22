@@ -21,6 +21,9 @@ import { PreferencesProvider, useT } from '@/hooks/use-preferences'
 import { useScheme, useTheme } from '@/hooks/use-theme'
 import { TOOLS } from '@/lib/tools'
 
+/** A link into the app, such as the New note shortcut, opens on top of Home, so going back works. */
+export const unstable_settings = { anchor: '(tabs)' }
+
 function GateView({ message }: { message: string }) {
   const theme = useTheme()
   return (
@@ -66,6 +69,7 @@ function RootNavigator() {
           name="modals/category-form"
           options={{ presentation: 'modal', headerShown: true, title: t.category.add }}
         />
+        <Stack.Screen name="modals/note" options={{ presentation: 'modal', headerShown: true, title: t.notes.new }} />
         <Stack.Screen name="modals/record-form" options={{ presentation: 'modal', headerShown: true, title: '' }} />
         <Stack.Screen
           name="modals/amma-entry"

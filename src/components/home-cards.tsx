@@ -14,6 +14,7 @@ import { db } from '@/db/client'
 import { correctBalance } from '@/db/repo'
 import { debts, type Recurring, type Transaction, type Wallet } from '@/db/schema'
 import { useFormat, usePreferences, useT } from '@/hooks/use-preferences'
+import { useRecords } from '@/hooks/use-records'
 import { useSetting } from '@/hooks/use-setting'
 import { useTheme } from '@/hooks/use-theme'
 import { useToday } from '@/hooks/use-today'
@@ -76,6 +77,32 @@ export function KhataCard() {
       </ThemedText>
       <Button size="sm" label={t.tools.items.hal.name} onPress={() => router.push('/tools/hal')} />
     </ThemedView>
+  )
+}
+
+/** The quick notes that still have to be added somewhere. */
+export function NotesCard() {
+  const theme = useTheme()
+  const t = useT()
+  const f = useFormat()
+  const router = useRouter()
+  const { rows } = useRecords('note')
+  if (!rows.length) return null
+  return (
+    <Pressable
+      onPress={() => router.push('/tools/notes')}
+      accessibilityRole="button"
+      accessibilityLiveRegion="polite"
+      style={[styles.safe, { backgroundColor: theme.backgroundElement }]}>
+      <MaterialCommunityIcons name="note-edit-outline" size={24} color={theme.accent} />
+      <View style={styles.flex}>
+        <ThemedText style={styles.bold}>{t.notes.waiting(f.digits(rows.length), rows.length === 1)}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.notes.waitingHint}
+        </ThemedText>
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={24} color={theme.textSecondary} />
+    </Pressable>
   )
 }
 

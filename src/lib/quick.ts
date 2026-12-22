@@ -137,6 +137,26 @@ export function parseQuick(input: string): Quick {
   return { amount: m ? Math.round(m.value * 100) : 0, note, ...guess }
 }
 
+const PRICE_UNITS: [RegExp, string][] = [
+  [/^(kgs?|kilo|কেজি|কিলো)$/i, 'kg'],
+  [/^(lit(?:re|er)s?|লিটার)$/i, 'litre'],
+  [/^(pcs|pieces?|পিস|টা|টি)$/i, 'piece'],
+  [/^(hali|হালি)$/i, 'hali'],
+  [/^(dozen|ডজন)$/i, 'dozen'],
+]
+
+/** Read "চাল ৫ কেজি ৪০০" as something bought: the item, how much of it, and the money. */
+export function parsePrice(input: string): { name: string; amount: number; qty?: string; unit?: string } {
+  const { amount, note } = parseQuick(input)
+  for (const m of asciiDigits(note).matchAll(/(\d+(?:[.,]\d+)?)\s*([a-z\u0980-\u09ff]+)/gi)) {
+    const unit = PRICE_UNITS.find(([re]) => re.test(m[2]))?.[1]
+    if (!unit) continue
+    const name = `${note.slice(0, m.index)} ${note.slice(m.index + m[0].length)}`.replace(/\s+/g, ' ').trim()
+    return { name, amount, qty: m[1], unit }
+  }
+  return { name: note, amount }
+}
+
 type Row = {
   walletId: number
   type: Type

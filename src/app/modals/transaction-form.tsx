@@ -15,7 +15,7 @@ import { Select } from '@/components/ui/select'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
-import { addTransaction, learnedCategory, updateTransaction } from '@/db/repo'
+import { addTransaction, finishNote, learnedCategory, updateTransaction } from '@/db/repo'
 import { transactions, wallets } from '@/db/schema'
 import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
@@ -32,7 +32,13 @@ export default function TransactionForm() {
   const f = useFormat()
   const router = useRouter()
   const navigation = useNavigation()
-  const params = useLocalSearchParams<{ walletId?: string; id?: string; quick?: string; type?: Type }>()
+  const params = useLocalSearchParams<{
+    walletId?: string
+    id?: string
+    quick?: string
+    type?: Type
+    noteId?: string
+  }>()
   const editId = params.id ? Number(params.id) : null
   const { data: walletRows, updatedAt } = useLiveQuery(db.select().from(wallets))
   const list = walletRows ?? []
@@ -124,6 +130,7 @@ export default function TransactionForm() {
         note: note.trim() || undefined,
         receipt,
       })
+      await finishNote(params.noteId)
     }
     router.back()
   }

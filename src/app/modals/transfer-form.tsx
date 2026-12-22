@@ -14,12 +14,13 @@ import { Select } from '@/components/ui/select'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
 import { db } from '@/db/client'
-import { createTransfer } from '@/db/repo'
+import { createTransfer, finishNote } from '@/db/repo'
 import { wallets } from '@/db/schema'
 import { useFormat, useT } from '@/hooks/use-preferences'
 import { useTheme } from '@/hooks/use-theme'
 import type { WalletIconName } from '@/lib/categories'
 import { parseMoney } from '@/lib/format'
+import { parseQuick } from '@/lib/quick'
 
 export default function TransferForm() {
   const theme = useTheme()
@@ -27,15 +28,16 @@ export default function TransferForm() {
   const f = useFormat()
   const router = useRouter()
   const confirm = useConfirm()
-  const params = useLocalSearchParams<{ fromWalletId?: string }>()
+  const params = useLocalSearchParams<{ fromWalletId?: string; quick?: string; noteId?: string }>()
   const { data: walletRows, updatedAt } = useLiveQuery(db.select().from(wallets))
   const list = walletRows ?? []
 
   const [fromId, setFromId] = useState<number | null>(params.fromWalletId ? Number(params.fromWalletId) : null)
   const [toId, setToId] = useState<number | null>(null)
-  const [amount, setAmount] = useState('')
+  const [quick] = useState(() => (params.quick ? parseQuick(params.quick) : null))
+  const [amount, setAmount] = useState(quick?.amount ? f.digits(quick.amount / 100) : '')
   const [fee, setFee] = useState('')
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(quick?.note ?? '')
   const [saving, setSaving] = useState(false)
 
   const from = fromId ?? list[0]?.id ?? null
@@ -54,6 +56,7 @@ export default function TransferForm() {
         fee: { amount: parseMoney(fee), note: t.transfer.feeNote },
         note: note.trim() || undefined,
       })
+      await finishNote(params.noteId)
       router.back()
     } catch {
       setSaving(false)

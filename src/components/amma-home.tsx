@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { useConfirm } from '@/components/confirm-dialog'
+import { NotesCard } from '@/components/home-cards'
 import { ThemedText } from '@/components/themed-text'
 import { Button } from '@/components/ui/button'
 import { Spacing } from '@/constants/theme'
@@ -70,6 +71,7 @@ export function AmmaHome() {
           theme.backgroundSelected,
           theme.text,
         )}
+        <NotesCard />
         <Button variant="ghost" label={t.amma.leaveLink} onPress={leave} />
       </ScrollView>
     </SafeAreaView>

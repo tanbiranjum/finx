@@ -269,6 +269,7 @@ export const en = {
     pin: (name: string) => `Show ${name} on Home`,
     groups: { daily: 'Every day', saving: 'Saving', people: 'Home and people', helpers: 'Helpers' },
     items: {
+      notes: { name: 'Quick notes', hint: 'Write now, add it to your accounts later' },
       budget: { name: 'Budget', hint: 'See what is safe to spend today' },
       ahead: { name: 'Month end', hint: 'What may be left after your repeating bills' },
       meter: { name: 'Electricity meter', hint: 'How many days your recharge will last' },
@@ -740,6 +741,25 @@ export const en = {
     remove: 'Delete this?',
     in: 'Got',
     out: 'Spent',
+  },
+
+  notes: {
+    new: 'New note',
+    edit: 'Note',
+    placeholder: 'Rahim 500, rice 5 kg 400…',
+    keep: 'Keep as a note',
+    waiting: (n: string, one: boolean) => (one ? `${n} note waiting` : `${n} notes waiting`),
+    waitingHint: 'Tap to add them where they belong',
+    empty: 'No notes',
+    emptyHint: 'In a hurry? Write it here now and add it to your accounts later.',
+    addTo: 'Add it to',
+    entry: 'Spent or received',
+    debt: 'Lent or borrowed',
+    transfer: 'Transfer between wallets',
+    price: 'Bazar price',
+    hint: 'The note goes away when you save it there. Until then your balance does not change.',
+    deleteTitle: 'Delete this note?',
+    deleteMessage: 'You cannot get it back.',
   },
 
   words: { hint: 'Press and hold the words to copy them.' },

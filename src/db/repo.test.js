@@ -333,6 +333,20 @@ describe('1.5', () => {
     expect(balance(a)).toBe(before[0] - 5000)
   })
 
+  test('finishing a note removes that note and nothing else', async () => {
+    const start = balance(a)
+    const note = await repo.addRecord({ kind: 'note', data: { text: 'রহিম ৫০০' } })
+    const entry = { walletId: a, type: 'expense', category: 'other' }
+    const other = await repo.addRecord({ kind: 'cost', amount: 300, entry })
+    await repo.finishNote(undefined)
+    await repo.finishNote(String(other)) // not a note
+    expect(rows('records').map((r) => r.id)).toEqual([note, other])
+    await repo.finishNote(String(note))
+    expect(rows('records').map((r) => r.id)).toEqual([other])
+    await repo.deleteRecord(other)
+    expect(balance(a)).toBe(start)
+  })
+
   test('records move money only through their entry', async () => {
     const start = balance(a)
     const entry = { walletId: a, type: 'expense', category: 'utilities' }

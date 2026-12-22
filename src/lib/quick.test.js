@@ -2,9 +2,19 @@ import { describe, expect, mock, test } from 'bun:test'
 
 mock.module('react-native', () => ({ Platform: { select: (o) => o.default ?? o.web } }))
 
-const { frequentEntries, guessCategory, hasWords, parseQuick, searchedAmount } = await import('./quick')
+const { frequentEntries, guessCategory, hasWords, parsePrice, parseQuick, searchedAmount } = await import('./quick')
 const { banglaNumber, takaInWords } = await import('./words')
 const { parseBkashSms, parseCityBankSms, parseStanChartSms } = await import('./sms-parser')
+
+test.each([
+  ['চাল ৫ কেজি ৪০০', { name: 'চাল', amount: 40000, qty: '5', unit: 'kg' }],
+  ['2 hali dim 100', { name: 'dim', amount: 10000, qty: '2', unit: 'hali' }],
+  ['oil 1.5 litre 270 tk', { name: 'oil', amount: 27000, qty: '1.5', unit: 'litre' }],
+  ['onion 60', { name: 'onion', amount: 6000 }],
+  ['call the shop', { name: 'call the shop', amount: 0 }],
+])('a bazar note: %s', (text, bought) => {
+  expect(parsePrice(text)).toEqual(bought)
+})
 
 describe('one line entry', () => {
   test.each([

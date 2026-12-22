@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { ThemedText } from '@/components/themed-text'
 import { TextInput } from '@/components/ui/text-input'
 import { Spacing } from '@/constants/theme'
-import { addTransaction, deleteTransaction } from '@/db/repo'
+import { addRecord, addTransaction, deleteTransaction } from '@/db/repo'
 import type { Recurring, Transaction } from '@/db/schema'
 import { useCategories } from '@/hooks/use-categories'
 import { useFormat, useT } from '@/hooks/use-preferences'
@@ -29,6 +29,13 @@ export function QuickAdd({ entries, rules }: { entries: Transaction[]; rules: Re
     if (!text.trim()) return
     router.push(`/modals/transaction-form?quick=${encodeURIComponent(text)}`)
     setText('')
+  }
+
+  const keep = async () => {
+    const note = text.trim()
+    if (!note) return
+    setText('')
+    await addRecord({ kind: 'note', data: { text: note } })
   }
 
   const labelOf = (e: Transaction) => `${e.note?.trim() || categories.label(e.category)} ${f.money(e.amount)}`
@@ -62,13 +69,22 @@ export function QuickAdd({ entries, rules }: { entries: Transaction[]; rules: Re
           style={styles.input}
         />
         {text.trim() ? (
-          <Pressable
-            onPress={submit}
-            accessibilityRole="button"
-            accessibilityLabel={t.common.next}
-            style={[styles.go, { backgroundColor: theme.accent }]}>
-            <MaterialCommunityIcons name="arrow-right" size={22} color={theme.onAccent} />
-          </Pressable>
+          <>
+            <Pressable
+              onPress={keep}
+              accessibilityRole="button"
+              accessibilityLabel={t.notes.keep}
+              style={[styles.go, { backgroundColor: theme.backgroundSelected }]}>
+              <MaterialCommunityIcons name="note-plus-outline" size={22} color={theme.text} />
+            </Pressable>
+            <Pressable
+              onPress={submit}
+              accessibilityRole="button"
+              accessibilityLabel={t.common.next}
+              style={[styles.go, { backgroundColor: theme.accent }]}>
+              <MaterialCommunityIcons name="arrow-right" size={22} color={theme.onAccent} />
+            </Pressable>
+          </>
         ) : null}
       </View>
 

@@ -338,6 +338,11 @@ export async function deleteRecord(id: number) {
   })
 }
 
+/** Remove a quick note once it was added somewhere. The id comes from a link, so anything that is not a note is left alone. */
+export async function finishNote(id: string | undefined) {
+  if (id) await db.delete(records).where(and(eq(records.id, Number(id)), eq(records.kind, 'note')))
+}
+
 /** Set a wallet to a counted or stated balance. The difference is saved as an entry. */
 export async function correctBalance(walletId: number, actual: number, note: string) {
   db.transaction((tx) => {
