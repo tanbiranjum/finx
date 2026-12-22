@@ -20,7 +20,7 @@
         "android.permission.USE_FINGERPRINT",
         "android.permission.RECEIVE_SMS"
       ],
-      "package": "com.shahriyardx.finx"
+      "package": "com.tanbiranjum.finx"
     },
     "web": {
       "output": "static",

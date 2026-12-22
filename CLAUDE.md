@@ -25,7 +25,7 @@ bun run db:generate    # generate a migration after editing src/db/schema.ts
 - `/android` and `/ios` are generated and gitignored. Make native changes in `app.json` or `modules/`.
 - A local Android build needs `ANDROID_HOME` (Homebrew: `/opt/homebrew/share/android-commandlinetools`), platform 36, build tools 35 and 36, NDK 27.1 and Java 17. Run `bunx expo prebuild --platform android --no-install` after changing `app.json` or `plugins/`, then `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a` in `android/`.
 - Test on a real Android build before a release. The web version and the test mocks accept things Android refuses, for example `AESSealedData.fromCombined` takes only bytes there.
-- `scripts/sign-release.sh [abi]` builds and signs a release with the private key into `dist/`. The key and its lineage are in `~/.finx-signing`, the password is in the macOS Keychain (`finx-signing`). Never commit them. Up to 1.1.0 releases used the public Expo debug key, so the lineage is what lets those installs update.
+- `scripts/sign-release.sh [abi]` builds and signs a release with the private key into `dist/`. The key is in `~/.finx-signing`, the password is in the macOS Keychain (`finx-signing`). Never commit them. The app ID is `com.tanbiranjum.finx`. The upstream app is `com.shahriyardx.finx`, so the two install side by side, and people move over with backup and restore.
 - A release bump changes `version` in both `app.json` and `package.json`, plus `android.versionCode` in `app.json`.
 
 ## Architecture
