@@ -1,0 +1,14 @@
+diff --git a/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt b/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
+index 1fec8c397b8571db47b05aa742abbb371a77e04d..770aa667fe4dc52f6b1fb42c71c87de2b5f524fa 100644
+--- a/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
++++ b/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
+@@ -185,7 +185,8 @@ open class EnrichedImageSpan :
+       val targetHeightPx = (height * density).toInt()
+ 
+       if (cleanPath.startsWith("http://") || cleanPath.startsWith("https://")) {
+-        return AsyncDrawable(cleanPath, targetWidthPx, targetHeightPx, placeholderTintColor)
++        // FinX is offline: never fetch a pasted web picture.
++        return null
+       }
+ 
+       if (cleanPath.startsWith("file://")) {

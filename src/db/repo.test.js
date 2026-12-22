@@ -341,6 +341,10 @@ describe('1.5', () => {
     await repo.finishNote(undefined)
     await repo.finishNote(String(other)) // not a note
     expect(rows('records').map((r) => r.id)).toEqual([note, other])
+    const kept = await repo.addRecord({ kind: 'note', data: { text: 'চাল', photos: ['notes/1.jpg'] } })
+    await repo.finishNote(String(kept)) // has a photo
+    expect(rows('records').map((r) => r.id)).toEqual([note, other, kept])
+    await repo.deleteRecord(kept)
     await repo.finishNote(String(note))
     expect(rows('records').map((r) => r.id)).toEqual([other])
     await repo.deleteRecord(other)

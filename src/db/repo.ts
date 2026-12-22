@@ -20,6 +20,7 @@ import { categoryKey } from '@/lib/categories'
 import { dayStart } from '@/lib/date-range'
 import type { BazarItem } from '@/lib/home'
 import { KHATA_YEAR_KEY } from '@/lib/khata'
+import { isQuickNote, type NoteData } from '@/lib/note'
 import { type Anchor, advance, type Frequency, firstOccurrence } from '@/lib/recurrence'
 import type { WalletKind } from '@/lib/wallet-kind'
 
@@ -343,9 +344,15 @@ export async function deleteRecord(id: number) {
   })
 }
 
-/** Remove a quick note once it was added somewhere. The id comes from a link, so anything that is not a note is left alone. */
+/**
+ * Remove a quick note once it was added somewhere. A note with a list, a photo or a title stays. The id comes
+ * from a link, so anything that is not a note is left alone.
+ */
 export async function finishNote(id: string | undefined) {
-  if (id) await db.delete(records).where(and(eq(records.id, Number(id)), eq(records.kind, 'note')))
+  if (!id) return
+  const one = and(eq(records.id, Number(id)), eq(records.kind, 'note'))
+  const [note] = await db.select().from(records).where(one)
+  if (note && isQuickNote(note.data as NoteData)) await db.delete(records).where(one)
 }
 
 /**

@@ -17,11 +17,15 @@ export function resolveReceipt(stored: string): string {
   return `${FileSystem.documentDirectory}${stored}`
 }
 
-async function persist(asset: ImagePicker.ImagePickerAsset): Promise<string> {
-  const dir = `${FileSystem.documentDirectory}receipts/`
+/** Copy a photo into this folder of the app. Returns the relative path. */
+export async function persistPhoto(
+  asset: ImagePicker.ImagePickerAsset,
+  folder: 'receipts' | 'notes' = 'receipts',
+): Promise<string> {
+  const dir = `${FileSystem.documentDirectory}${folder}/`
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {})
   const ext = asset.uri.split('.').pop()?.split('?')[0] || 'jpg'
-  const rel = `receipts/${Date.now()}.${ext}`
+  const rel = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`
   await FileSystem.copyAsync({ from: asset.uri, to: `${FileSystem.documentDirectory}${rel}` })
   return rel // store relative; resolve with resolveReceipt() when loading
 }
@@ -31,7 +35,7 @@ export async function pickReceiptFromLibrary(): Promise<string | null> {
   if (!perm.granted) return null
   const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 })
   if (res.canceled || !res.assets?.[0]) return null
-  return persist(res.assets[0])
+  return persistPhoto(res.assets[0])
 }
 
 export async function captureReceiptPhoto(): Promise<string | null> {
@@ -39,5 +43,5 @@ export async function captureReceiptPhoto(): Promise<string | null> {
   if (!perm.granted) return null
   const res = await ImagePicker.launchCameraAsync({ quality: 0.6 })
   if (res.canceled || !res.assets?.[0]) return null
-  return persist(res.assets[0])
+  return persistPhoto(res.assets[0])
 }

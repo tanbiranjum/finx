@@ -22,6 +22,7 @@ import { useToday } from '@/hooks/use-today'
 import { BUDGET_KEY, balanceGap, safeToday } from '@/lib/budget'
 import { hiddenMoney } from '@/lib/format'
 import { banglaYear, KHATA_YEAR_KEY, khataSeason } from '@/lib/khata'
+import { isQuickNote, type NoteData } from '@/lib/note'
 
 /** Home: what can still be spent today. Shown once a budget is set. */
 export function SafeCard({ entries, rules }: { entries: Transaction[]; rules: Recurring[] }) {
@@ -87,7 +88,7 @@ export function NotesCard() {
   const t = useT()
   const f = useFormat()
   const router = useRouter()
-  const { rows } = useRecords('note')
+  const rows = useRecords<NoteData>('note').rows.filter((r) => isQuickNote(r.data))
   if (!rows.length) return null
   return (
     <Press
